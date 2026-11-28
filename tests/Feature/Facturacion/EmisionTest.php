@@ -37,6 +37,7 @@ use App\Services\Facturacion\GestionResumenes;
 use App\Services\Facturacion\ImportarResumenesHistoricos;
 use App\Services\Facturacion\LeerCdr;
 use App\Services\Facturacion\ModalidadBoletas;
+use App\Services\Facturacion\ProgramarEnvioSunat;
 use App\Services\Facturacion\RepresentacionFiscal;
 use App\Services\Facturacion\RespuestaSunat;
 use App\Services\Facturacion\TransporteSunat;
@@ -57,6 +58,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -1517,11 +1519,12 @@ test('individual boleta production consultation sends document type 03 and its o
 
 test('a queued individual send reuses durable attempt protection and keeps only IDs in its payload', function () {
     ConfiguracionFacturacion::firstOrFail()->update(['modalidad_boletas_beta' => 'individual']);
-    $c = emitirFiscal($this->cobro, $this->actor);
     Queue::fake();
+    $c = emitirFiscal($this->cobro, $this->actor);
     Livewire::test(ComprobantePantalla::class, ['comprobante' => $c])->call('solicitarEnvioCola')->call('enviarEnCola')->assertHasNoErrors();
     Queue::assertPushedOn('sunat', EnviarComprobanteSunat::class, fn ($job) => $job->comprobanteId === $c->id && $job->usuarioId === $this->actor->id && $job->tries === 1);
     $this->mock(TransporteSunat::class)->shouldReceive('enviar')->once()->andReturn(new RespuestaSunat(cdr: zipCdrFiscal($c, XmlFiscal::nombre($c))));
+    Queue::assertPushed(EnviarComprobanteSunat::class, 1);
     $job = new EnviarComprobanteSunat($c->id, $this->actor->id);
     $job->handle(app(EnviarComprobante::class));
     $job->handle(app(EnviarComprobante::class));
@@ -1599,3 +1602,123 @@ test('invalid SOL input is rejected locally without exposing the supplied value'
         expect($error->tipo)->toBe($tipo)->and(json_encode($error->seguro()))->not->toContain('SECRET');
     }
 })->with([['20131312955SECRET', 'SECRET', 'usuario_sol_formato'], ['', 'SECRET', 'credenciales_incompletas']]);
+
+test('new individual fiscal emissions automatically enqueue exactly once without any network in the request', function (string $tipo) {
+    Queue::fake();
+    $this->mock(TransporteSunat::class)->shouldNotReceive('enviar');
+    ConfiguracionFacturacion::firstOrFail()->update(['modalidad_boletas_beta' => 'individual']);
+    $caja = MovimientoCaja::count();
+    $stock = MovimientoInventario::count();
+    $c = emitirFiscal($this->cobro, $this->actor, $tipo);
+    emitirFiscal($this->cobro, $this->actor, $tipo);
+    expect(app(ProgramarEnvioSunat::class)->encolar($this->actor, $c->id))->toBeFalse();
+    Queue::assertPushedOn('sunat', EnviarComprobanteSunat::class, fn ($job) => $job->connection === 'sunat' && $job->comprobanteId === $c->id && $job->afterCommit === false);
+    Queue::assertPushed(EnviarComprobanteSunat::class, 1);
+    expect($c->fresh()->envio_encolado_at)->not->toBeNull()->and($c->fresh()->estado_sunat->value)->toBe('pendiente')
+        ->and($c->envios()->count())->toBe(0)->and(MovimientoCaja::count())->toBe($caja)->and(MovimientoInventario::count())->toBe($stock)
+        ->and(Storage::disk('local')->exists($c->xml_ruta))->toBeTrue();
+})->with(['01', '03']);
+
+test('summary boletas are not automatically queued or sent', function () {
+    Queue::fake();
+    $this->mock(TransporteSunat::class)->shouldNotReceive('enviar');
+    $c = emitirFiscal($this->cobro, $this->actor);
+    expect($c->envio_encolado_at)->toBeNull()->and($c->envios()->count())->toBe(0)
+        ->and(app(GestionResumenes::class)->elegibles($this->actor)->whereKey($c->id)->exists())->toBeTrue();
+    Queue::assertNothingPushed();
+});
+
+test('database fiscal queue and its document roll back together despite sync default or after commit flags', function () {
+    config(['queue.default' => 'sync', 'queue.connections.database.after_commit' => true]);
+    $this->mock(TransporteSunat::class)->shouldNotReceive('enviar');
+    $jobs = DB::table('jobs')->count();
+    $ultimo = SerieComprobante::where('serie', 'F001')->first()->ultimo_correlativo;
+    try {
+        DB::transaction(function () use ($jobs) {
+            $c = emitirFiscal($this->cobro, $this->actor, '01');
+            expect(DB::table('jobs')->where('queue', 'sunat')->count())->toBe($jobs + 1)->and($c->envio_encolado_at)->not->toBeNull();
+            throw new RuntimeException('force rollback of fixture');
+        });
+    } catch (RuntimeException $error) {
+        expect($error->getMessage())->toBe('force rollback of fixture');
+    }
+    expect(Comprobante::count())->toBe(0)->and(DB::table('jobs')->count())->toBe($jobs)
+        ->and(SerieComprobante::where('serie', 'F001')->first()->ultimo_correlativo)->toBe($ultimo)
+        ->and($this->cobro->fresh()->estado->value)->toBe('confirmado');
+});
+
+test('a queue insertion failure cannot commit a number without its delivery task or duplicate an existing charge', function () {
+    $cola = Mockery::mock();
+    $cola->shouldReceive('push')->once()->andThrow(new RuntimeException('queue unavailable fixture'));
+    Queue::shouldReceive('connection')->once()->with('sunat')->andReturn($cola);
+    expect(fn () => emitirFiscal($this->cobro, $this->actor, '01'))->toThrow(RuntimeException::class);
+    expect(Comprobante::count())->toBe(0)->and($this->cobro->fresh()->estado->value)->toBe('confirmado')
+        ->and(SerieComprobante::where('serie', 'F001')->first()->ultimo_correlativo)->toBe(0);
+});
+
+test('failed jobs may release only a queue reservation before any fiscal send attempt exists', function (bool $intento) {
+    Queue::fake();
+    $c = emitirFiscal($this->cobro, $this->actor, '01');
+    $job = new EnviarComprobanteSunat($c->id, $this->actor->id);
+    if ($intento) {
+        $this->mock(TransporteSunat::class)->shouldReceive('enviar')->once()->andThrow(new FalloSunat('conexion_timeout'));
+        $job->handle(app(EnviarComprobante::class));
+    }
+    $job->failed(new RuntimeException('SECRET-RAW-SOAP'));
+    if ($intento) {
+        expect($c->fresh()->envio_encolado_at)->not->toBeNull()->and($c->fresh()->estado_sunat->value)->toBe('desconocido')
+            ->and($c->fresh()->envio_cola_error)->toBeNull();
+        expect(app(ProgramarEnvioSunat::class)->encolar($this->actor, $c->id))->toBeFalse();
+    } else {
+        expect($c->fresh()->envio_encolado_at)->toBeNull()->and($c->fresh()->envio_cola_error)->not->toContain('SECRET')
+            ->and($c->fresh()->estado_sunat->value)->toBe('pendiente');
+        expect(app(ProgramarEnvioSunat::class)->encolar($this->actor, $c->id))->toBeTrue();
+    }
+})->with([false, true]);
+
+test('queued automatic work still checks current permissions and cannot send after revocation', function () {
+    Queue::fake();
+    $c = emitirFiscal($this->cobro, $this->actor, '01');
+    $this->actor->update(['activo' => false]);
+    $this->mock(TransporteSunat::class)->shouldNotReceive('enviar');
+    $job = new EnviarComprobanteSunat($c->id, $this->actor->id);
+    try {
+        $job->handle(app(EnviarComprobante::class));
+        $this->fail('Inactive user must not send');
+    } catch (FalloSunat $error) {
+        $job->failed($error);
+    }
+    expect($c->envios()->count())->toBe(0)->and($c->fresh()->envio_encolado_at)->toBeNull()
+        ->and($c->cobro->fresh()->estado->value)->toBe('confirmado');
+});
+
+test('opening a historical pending invoice never schedules it automatically while new queued status refreshes safely', function () {
+    Queue::fake();
+    $c = emitirFiscal($this->cobro, $this->actor, '01');
+    $component = Livewire::test(ComprobantePantalla::class, ['comprobante' => $c])->assertSee('En cola SUNAT')->assertSeeHtml('wire:poll.5s');
+    $c->update(['envio_encolado_at' => null]); // Represents the nullable migration default of a historical document.
+    $component->call('$refresh')->assertDontSee('En cola SUNAT');
+    Queue::assertPushed(EnviarComprobanteSunat::class, 1); // Only the original emission scheduled work.
+    $c->update(['envio_encolado_at' => now(), 'estado_sunat' => 'aceptado']);
+    $component->call('$refresh')->assertDontSeeHtml('wire:poll.5s');
+});
+
+test('worker configuration preview is harmless and contains the dedicated fiscal queue', function () {
+    if (PHP_OS_FAMILY !== 'Linux') {
+        $this->markTestSkipped('systemd preview applies to Linux');
+    }
+    expect(Artisan::call('facturacion:worker'))->toBe(0);
+    expect(Artisan::output())->toContain('queue:work sunat --queue=sunat', 'Restart=always', 'Vista previa');
+});
+
+test('the database worker consumes an automatic task verifies the CDR and does not requeue the paid document', function () {
+    ConfiguracionFacturacion::firstOrFail()->update(['modalidad_boletas_beta' => 'individual']);
+    $c = emitirFiscal($this->cobro, $this->actor);
+    expect(DB::table('jobs')->where('queue', 'sunat')->count())->toBe(1);
+    $this->mock(TransporteSunat::class)->shouldReceive('enviar')->once()->andReturn(new RespuestaSunat(cdr: zipCdrFiscal($c, XmlFiscal::nombre($c))));
+    $this->artisan('queue:work', ['connection' => 'sunat', '--queue' => 'sunat', '--once' => true, '--tries' => 1, '--memory' => 1024])->assertSuccessful();
+    expect($c->fresh()->estado_sunat->value)->toBe('aceptado')->and($c->envios()->count())->toBe(1)
+        ->and(DB::table('jobs')->where('queue', 'sunat')->count())->toBe(0)->and($c->cobro->fresh()->estado->value)->toBe('confirmado');
+    emitirFiscal($this->cobro, $this->actor);
+    expect(DB::table('jobs')->where('queue', 'sunat')->count())->toBe(0);
+});
