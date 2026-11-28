@@ -94,7 +94,9 @@ class EmitirComprobante
             $serie->update(['ultimo_correlativo' => $c->correlativo]);
             activity()->causedBy($actor)->performedOn($c)->withProperties(['numero' => XmlFiscal::numero($c), 'entorno' => $config->entorno->value, 'cobro' => $cobroId])->log('Comprobante emitido y firmado');
 
-            return $c;
+            app(ProgramarEnvioSunat::class)->encolar($actor, $c->id);
+
+            return $c->refresh();
         }, 3);
     }
 
