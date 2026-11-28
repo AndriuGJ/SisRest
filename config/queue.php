@@ -35,6 +35,16 @@ return [
             'driver' => 'sync',
         ],
 
+        // Fiscal jobs must share the document DB transaction, independently of QUEUE_CONNECTION.
+        'sunat' => [
+            'driver' => 'database',
+            'connection' => null,
+            'table' => 'jobs',
+            'queue' => 'sunat',
+            'retry_after' => 120,
+            'after_commit' => false,
+        ],
+
         'database' => [
             'driver' => 'database',
             'connection' => env('DB_QUEUE_CONNECTION'),
