@@ -3,13 +3,13 @@
 namespace App\Livewire\Facturacion;
 
 use App\Concerns\ConAlertas;
-use App\Jobs\EnviarComprobanteSunat;
 use App\Models\Comprobante;
 use App\Models\User;
 use App\Services\Facturacion\AccesoFacturacion;
 use App\Services\Facturacion\EnviarComprobante;
 use App\Services\Facturacion\FalloSunat;
 use App\Services\Facturacion\ModalidadBoletas;
+use App\Services\Facturacion\ProgramarEnvioSunat;
 use App\Services\Facturacion\XmlFiscal;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -93,7 +93,7 @@ class ComprobantePantalla extends Component
         $c = $this->comprobante();
         AccesoFacturacion::usuario($this->actor(), 'comprobantes.emitir');
         abort_if(ModalidadBoletas::resumen($c) || $c->envios()->exists() || $c->resumenActivo()->exists(), 403);
-        EnviarComprobanteSunat::dispatch($c->id, $this->actor()->id)->onConnection('database')->onQueue('sunat')->afterCommit();
+        app(ProgramarEnvioSunat::class)->encolar($this->actor(), $c->id);
         $this->notificar('Envío en cola SUNAT. Mantén activo el trabajador y actualiza este detalle para conocer el resultado.', 'info', toast: false);
     }
 
