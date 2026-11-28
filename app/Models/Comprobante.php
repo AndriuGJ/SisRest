@@ -40,6 +40,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $cdr_ruta
  * @property string|null $pdf_ruta
  * @property string|null $hash_documento
+ * @property CarbonImmutable|null $envio_encolado_at
+ * @property string|null $envio_cola_error
  * @property string $clave_idempotencia
  */
 class Comprobante extends Model
@@ -73,6 +75,8 @@ class Comprobante extends Model
         'pdf_ruta',
         'hash_documento',
         'clave_idempotencia',
+        'envio_encolado_at',
+        'envio_cola_error',
     ];
 
     /** @return array<string, string> */
@@ -80,6 +84,7 @@ class Comprobante extends Model
     {
         return [
             'fecha_emision' => 'immutable_date',
+            'envio_encolado_at' => 'immutable_datetime',
             'estado' => EstadoComprobante::class,
             'estado_sunat' => EstadoSunatComprobante::class,
             'emisor' => 'array',
