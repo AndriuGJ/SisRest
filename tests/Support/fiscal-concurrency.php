@@ -259,13 +259,20 @@ try {
     ConfiguracionFacturacion::firstOrFail()->update(['modalidad_boletas_beta' => 'individual']);
     competirFiscal('emitir', [$cobrosFiscales[7], $cobrosFiscales[7]], $actor->id, $serieFiscal->id, $dir);
     $individual = Comprobante::where('cobro_id', $cobrosFiscales[7])->firstOrFail();
+    $tareas = DB::table('jobs')->where('queue', 'sunat')->where('payload->data->command', 'like', '%"comprobanteId";i:'.$individual->id.';%')->count();
+    if ($tareas !== 1 || $individual->envio_encolado_at === null) {
+        throw new RuntimeException('La emisión concurrente no programó exactamente una tarea SUNAT.');
+    }
     if (competirFiscal('enviar', [$individual->id, $individual->id], $actor->id, $serieFiscal->id, $dir) !== 1 || $individual->envios()->count() !== 1 || $individual->fresh()->estado_sunat->value !== 'desconocido' || $individual->resumenActivo()->exists()) {
         throw new RuntimeException('La boleta individual repitió el envío o se desvió a un resumen ante una respuesta no verificable.');
     }
-    echo json_encode(['result' => 'passed', 'checks' => ['same charge and different UUIDs', 'same charge and repeated UUID', 'shared series numbering', 'same summary sent once', 'unique concurrent summary numbers', 'SUNAT outside database transactions', 'grouped RC generation idempotency', 'different RC sequences and competing memberships', 'grouped RC sent once', 'ticket consultation claimed once', 'individual boleta sent once despite uncertain CDR']], JSON_THROW_ON_ERROR).PHP_EOL;
+    echo json_encode(['result' => 'passed', 'checks' => ['same charge and different UUIDs', 'same charge and repeated UUID', 'shared series numbering', 'same summary sent once', 'unique concurrent summary numbers', 'SUNAT outside database transactions', 'grouped RC generation idempotency', 'different RC sequences and competing memberships', 'grouped RC sent once', 'ticket consultation claimed once', 'individual boleta sent once despite uncertain CDR', 'one automatic job per concurrent emission']], JSON_THROW_ON_ERROR).PHP_EOL;
 } finally {
     $idsCobro = DB::table('cobros')->whereIn('pedido_id', $pedidos)->pluck('id');
     $docs = Comprobante::whereIn('cobro_id', $idsCobro)->get();
+    foreach ($docs as $doc) {
+        DB::table('jobs')->where('queue', 'sunat')->where('payload->data->command', 'like', '%"comprobanteId";i:'.$doc->id.';%')->delete();
+    }
     $resumenes = ResumenDiario::whereHas('detalles', fn ($q) => $q->whereIn('comprobante_id', $docs->pluck('id')))->get();
     foreach ($resumenes as $r) {
         Storage::disk('local')->deleteDirectory('resumenes/'.$r->entorno.'/'.$r->clave_idempotencia);
