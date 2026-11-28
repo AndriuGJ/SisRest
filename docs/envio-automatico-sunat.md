@@ -113,3 +113,20 @@ Referencias primarias de infraestructura: [Laravel 13: colas y transacciones](ht
 - PHPStan: **0 errores**. Pint, compilación de vistas y `npm run build`: correctos.
 - Se comprobó la reversión conjunta de comprobante/correlativo/tarea, independencia de `QUEUE_CONNECTION=sync`, permisos revocados, recuperación de fallos previos al intento, ausencia de programación para RC y documentos históricos, y vista previa inocua de la unidad.
 - No se ejecutaron envíos reales a SUNAT ni se instaló un servicio en el equipo del usuario desde este entorno. Los CDR de pruebas permanecieron en la base/almacenamiento de pruebas.
+
+## Corrección de rutas con espacios en la unidad
+
+El instalador anterior entrecomillaba `WorkingDirectory`, pero esa directiva toma una ruta literal y no elimina las comillas como `ExecStart`. Por eso systemd rechazaba rutas como `/home/andriu/Documentos/PROYECTOS LARAVEL/TID/SisRest` como no absolutas. Se corrigió utilizando la ruta literal sin comillas en `WorkingDirectory`, manteniendo el tratamiento independiente de los argumentos de `ExecStart`.
+
+Si ya se creó la unidad defectuosa con el instalador anterior, actualizar y repetir:
+
+```bash
+git pull origin codex/base-restaurante
+php artisan optimize:clear
+php artisan facturacion:worker --instalar
+systemctl --user status sisrest-sunat --no-pager -l
+```
+
+El comando reconoce exactamente su unidad anterior, guarda una copia `.bak-*`, escribe la versión corregida, recarga systemd y la activa. Sigue rechazando reemplazar unidades con personalizaciones ajenas a la plantilla. No se necesitan nuevas migraciones ni cambios de facturación para esta corrección.
+
+Validación de esta corrección: **11 pruebas aprobadas, 28 aserciones**, incluyendo cuatro rutas interpretadas por `systemd-analyze verify` (con espacios, porcentajes, dólares, comillas y barras). Se comprobó tanto la sintaxis como el directorio interpretado por systemd, además del reconocimiento de la plantilla anterior y la protección de unidades modificadas. No se inició ningún servicio ni se enviaron documentos en estas pruebas.
