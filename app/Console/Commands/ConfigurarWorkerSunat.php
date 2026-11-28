@@ -19,15 +19,15 @@ class ConfigurarWorkerSunat extends Command
 
             return self::FAILURE;
         }
-        $escapar = static fn (string $valor): string => '"'.str_replace(['\\', '"', '%'], ['\\\\', '\\"', '%%'], $valor).'"';
         $php = PHP_BINARY;
         $directorio = base_path();
-        if (preg_match('/[\r\n\x00]/', $php.$directorio)) {
+        try {
+            $contenido = self::contenido($php, $directorio);
+        } catch (\InvalidArgumentException) {
             $this->error('La ruta del proyecto o de PHP no es válida para systemd.');
 
             return self::FAILURE;
         }
-        $contenido = "[Unit]\nDescription=SisRest - envios SUNAT\nAfter=network.target\n\n[Service]\nType=simple\nWorkingDirectory=".$escapar($directorio)."\nExecStart=".$escapar($php).' '.$escapar($directorio.'/artisan')." queue:work sunat --queue=sunat --sleep=2 --tries=1 --timeout=60 --max-time=3600\nRestart=always\nRestartSec=5\nKillSignal=SIGTERM\nTimeoutStopSec=75\n\n[Install]\nWantedBy=default.target\n";
         if (! $this->option('instalar')) {
             $this->line($contenido);
             $this->info('Vista previa. Usa --instalar para guardar y activar el servicio del usuario.');
@@ -50,9 +50,19 @@ class ConfigurarWorkerSunat extends Command
         }
         $ruta = $config.'/systemd/user/sisrest-sunat.service';
         if (File::exists($ruta) && File::get($ruta) !== $contenido) {
-            $this->error('Ya existe un servicio diferente en '.$ruta.'. Revísalo antes de reemplazarlo.');
+            $anterior = File::get($ruta);
+            if (! self::esVersionAnterior($anterior, $php, $directorio)) {
+                $this->error('Ya existe un servicio diferente en '.$ruta.'. Revísalo antes de reemplazarlo.');
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
+            $copia = $ruta.'.bak-'.date('YmdHis').'-'.bin2hex(random_bytes(3));
+            if (! File::copy($ruta, $copia)) {
+                $this->error('No se pudo respaldar la unidad anterior. No se modificó el servicio.');
+
+                return self::FAILURE;
+            }
+            $this->info('Se corregirá la unidad generada por la versión anterior. Copia: '.$copia);
         }
         File::ensureDirectoryExists(dirname($ruta));
         File::put($ruta, $contenido);
@@ -68,5 +78,35 @@ class ConfigurarWorkerSunat extends Command
         $this->info('Servicio SUNAT activado. Iniciará con tu sesión de usuario. Estado: systemctl --user status sisrest-sunat');
 
         return self::SUCCESS;
+    }
+
+    public static function contenido(string $php, string $directorio): string
+    {
+        return self::generar($php, $directorio, false);
+    }
+
+    public static function esVersionAnterior(string $contenido, string $php, string $directorio): bool
+    {
+        return hash_equals(self::generar($php, $directorio, true), $contenido);
+    }
+
+    private static function generar(string $php, string $directorio, bool $anterior): string
+    {
+        foreach ([$php, $directorio] as $ruta) {
+            if (! str_starts_with($ruta, '/') || preg_match('/[\r\n\x00]/', $ruta) || in_array('..', explode('/', $ruta), true) || trim($ruta) !== $ruta || str_ends_with($ruta, '\\')) {
+                throw new \InvalidArgumentException('Ruta no válida para la unidad.');
+            }
+        }
+        // ExecStart tokenizes/unescapes arguments; WorkingDirectory takes a literal path.
+        // Spaces must remain literal there: quotes and \x20 would become filename characters.
+        $argumento = static fn (string $v): string => '"'.str_replace(['\\', '"', '%'], ['\\\\', '\\"', '%%'], $v).'"';
+        $trabajo = $anterior ? $argumento($directorio) : str_replace('%', '%%', $directorio);
+        $ejecutable = $argumento($php).' '.$argumento($directorio.'/artisan');
+        if (! $anterior) {
+            // Quoting does not disable systemd's environment expansion in ExecStart.
+            $ejecutable = str_replace('$', '$$', $ejecutable);
+        }
+
+        return "[Unit]\nDescription=SisRest - envios SUNAT\nAfter=network.target\n\n[Service]\nType=simple\nWorkingDirectory=".$trabajo."\nExecStart=".$ejecutable." queue:work sunat --queue=sunat --sleep=2 --tries=1 --timeout=60 --max-time=3600\nRestart=always\nRestartSec=5\nKillSignal=SIGTERM\nTimeoutStopSec=75\n\n[Install]\nWantedBy=default.target\n";
     }
 }
