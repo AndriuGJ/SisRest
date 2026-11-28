@@ -29,20 +29,22 @@ El transporte distingue un nombre RC de un nombre de comprobante individual; el 
 
 Las boletas individuales, incluidas las pendientes o inciertas, no son elegibles para el alta en un RC. Un RC ya reservado tampoco puede enviarse por la vía individual. No se modifica el RC histórico pendiente ni su ticket; sigue consultándose en **Facturación → Resúmenes diarios**.
 
+Ver también [envío automático y trabajador con inicio en Ubuntu](envio-automatico-sunat.md).
+
 ## Uso desde SisRest
 
 1. Guardar la modalidad del entorno y cargar el certificado/credenciales correspondientes.
 2. Emitir desde el cobro o POS como hasta ahora. Se conserva la venta pagada y se firma el documento con los importes, descuentos, medios de pago e impuestos reales.
-3. Abrir su detalle en **Ventas → Comprobantes**. Una boleta individual ofrece **Enviar a SUNAT**, igual que una factura. Una boleta por RC ofrece **Incluir en resumen diario**.
+3. Las nuevas facturas y boletas individuales se programan automáticamente. El detalle en **Ventas → Comprobantes** sirve para seguimiento e incidencias; no requiere pulsar Enviar por cada venta. Una boleta por RC ofrece **Incluir en resumen diario**.
 4. Revisar el estado SUNAT y el historial. El estado del pago es independiente y no se repite el cobro para resolver un error electrónico.
 
-No se introduce un envío automático en el cierre del cobro: la atención, liberación de la mesa e impresión conservan su comportamiento. Para enviar sin esperar la red en la página existe **Enviar en cola** para documentos individuales. Reutiliza el mismo servicio y las mismas reservas, lleva solo IDs y tiene un intento automático. Mantener un trabajador:
+La programación automática se realiza al emitir, sin hacer esperar al cajero por la red. La atención, liberación de la mesa e impresión conservan su comportamiento. **Enviar en cola** se mantiene para incidencias seguras sin intentos anteriores. Mantener un trabajador:
 
 ```bash
-php artisan queue:work database --queue=sunat --tries=1 --timeout=60
+php artisan queue:work sunat --queue=sunat --tries=1 --timeout=60
 ```
 
-La cola usa la conexión `database` explícita, incluso si el proyecto tiene `QUEUE_CONNECTION=sync`. Tras terminar, pulsar Actualizar en el detalle. Sin trabajador, el documento permanece pendiente. Aunque se duplique una tarea, el intento persistido impide repetir el envío remoto. No usar `queue:retry` como sustituto de una conciliación de un envío incierto.
+La conexión dedicada `sunat` usa base de datos, incluso si el proyecto tiene `QUEUE_CONNECTION=sync`. Las pantallas de seguimiento actualizan el resultado automáticamente. Sin trabajador, el documento permanece pendiente. Aunque se duplique una tarea, el intento persistido impide repetir el envío remoto. No usar `queue:retry` como sustituto de una conciliación de un envío incierto.
 
 Los documentos individuales Beta inciertos no muestran una consulta a un endpoint de Producción. Si se capturó un CDR, **Reprocesar CDR almacenado** funciona también para boletas individuales: comprueba el SHA-256, conserva el diagnóstico original y no realiza tráfico a SUNAT.
 
