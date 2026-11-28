@@ -109,7 +109,7 @@ class EmisionCobro extends Component
         $serie = SerieComprobante::with('tipoComprobante')->findOrFail($this->serieId);
         $this->revisionFiscal = ConfigurarFacturacion::version(Empresa::firstOrFail(), $config);
         $this->revision = $this->huella();
-        $this->confirmar('Emitir '.$serie->tipoComprobante->nombre, mb_strtoupper($config->entorno->value).' · '.$serie->serie.' · S/ '.$cobro->total.' · '.$this->nombre.'. Se asignará un número definitivo y se firmará el documento.', 'emitir', 'Emitir comprobante');
+        $this->confirmar('Emitir '.$serie->tipoComprobante->nombre, mb_strtoupper($config->entorno->value).' · '.$serie->serie.' · S/ '.$cobro->total.' · '.$this->nombre.'. Se asignará un número definitivo y se firmará el documento. Los comprobantes individuales se enviarán automáticamente en segundo plano.', 'emitir', 'Emitir comprobante');
     }
 
     public function emitir(): void
