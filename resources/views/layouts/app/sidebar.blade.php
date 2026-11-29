@@ -214,6 +214,8 @@
                                             'configuracion.impresoras',
                                             'configuracion.medios-pago',
                                             'configuracion.tipos-documento',
+                                            'configuracion.notas-predeterminadas',
+                                            'configuracion.motivos-anulacion',
                                             'configuracion.seguridad-anulaciones'
                                             )"
                     class="mt-1">
@@ -232,6 +234,14 @@
                         <flux:sidebar.item icon="document-text" :href="route('configuracion.tipos-documento')"
                             :current="request()->routeIs('configuracion.tipos-documento')" wire:navigate>
                             Tipos de documento
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="chat-bubble-left" :href="route('configuracion.notas-predeterminadas')"
+                            :current="request()->routeIs('configuracion.notas-predeterminadas')" wire:navigate>
+                            Notas predeterminadas
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="clipboard-document-list" :href="route('configuracion.motivos-anulacion')"
+                            :current="request()->routeIs('configuracion.motivos-anulacion')" wire:navigate>
+                            Motivos de anulación
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="shield-check" :href="route('configuracion.seguridad-anulaciones')"
                             :current="request()->routeIs('configuracion.seguridad-anulaciones')" wire:navigate>

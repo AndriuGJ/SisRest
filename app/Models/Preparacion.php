@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstadoPreparacion;
+use App\Support\Folio;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +42,11 @@ class Preparacion extends Model
     use LogsActivity;
 
     protected $table = 'preparaciones';
+
+    public function folio(): string
+    {
+        return Folio::mostrar(Folio::Preparacion, $this->id);
+    }
 
     protected $fillable = [
         'clave_registro', 'receta_huella', 'rendimiento_receta', 'producto_nombre', 'unidad_codigo',

@@ -14,6 +14,7 @@ use App\Services\Cajas\GestionCajas;
 use App\Services\Cajas\ResumenTurno;
 use App\Services\Compras\ImportesCompra;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -215,8 +216,16 @@ class TurnoDetalle extends Component
             $query->whereNotNull('origen_type')->whereNotIn('origen_type', [PagoCompra::class, Pago::class, DevolucionPago::class]);
         }
 
+        $movimientos = $query->paginate(15, pageName: 'movimientosPage');
+        $movimientos->getCollection()
+            ->whereIn('origen_type', [Pago::class, PagoCompra::class])
+            ->load(['origen' => fn (MorphTo $origen) => $origen->morphWith([
+                Pago::class => ['cobro'],
+                PagoCompra::class => ['compra'],
+            ])]);
+
         return view('livewire.cajas.turno-detalle', ['turno' => $turno, 'resumen' => $resumen, 'cierre' => $cierre,
-            'movimientos' => $query->paginate(15, pageName: 'movimientosPage'),
+            'movimientos' => $movimientos,
             'arqueos' => $turno->arqueos()->with('usuario')->latest('contado_at')->latest('id')->paginate(10, pageName: 'arqueosPage')]);
     }
 }

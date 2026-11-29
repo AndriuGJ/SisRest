@@ -63,6 +63,21 @@ class MovimientoCaja extends Model
         return $this->belongsTo(User::class, 'usuario_id');
     }
 
+    public function conceptoVisible(): string
+    {
+        if (! in_array($this->origen_type, [Pago::class, PagoCompra::class], true)) {
+            return $this->concepto;
+        }
+
+        $origen = $this->origen;
+
+        return match (true) {
+            $origen instanceof Pago && $origen->cobro !== null => 'Cobro '.$origen->cobro->folio(),
+            $origen instanceof PagoCompra && $origen->compra !== null => 'Pago de compra '.$origen->compra->folio(),
+            default => $this->concepto,
+        };
+    }
+
     /** @return MorphTo<Model, $this> */
     public function origen(): MorphTo
     {

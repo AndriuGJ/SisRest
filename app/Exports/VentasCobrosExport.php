@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Support\Folio;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromArray;
@@ -57,9 +58,9 @@ class VentasCobrosExport extends DefaultValueBinder implements
                     CarbonImmutable::parse($operacion->fecha)
                 ),
 
-                $operacion->codigo,
-                $operacion->codigo_cobro,
-                $operacion->pedido,
+                $operacion->tipo === 'cobro' ? Folio::mostrar(Folio::Cobro, (int) $operacion->cobro_id) : $operacion->codigo,
+                Folio::mostrar(Folio::Cobro, (int) $operacion->cobro_id),
+                Folio::mostrar(Folio::Pedido, (int) $operacion->pedido_id),
                 $operacion->cliente ?: 'Sin cliente',
 
                 $operacion->tipo === 'cobro'

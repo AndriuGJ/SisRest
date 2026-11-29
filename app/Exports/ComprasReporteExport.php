@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Support\Folio;
 use Carbon\CarbonImmutable;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
@@ -137,7 +138,7 @@ class ComprasReporteExport extends DefaultValueBinder implements
                     CarbonImmutable::parse($compra->fecha)
                 ),
 
-                $compra->codigo,
+                Folio::mostrar(Folio::Compra, (int) $compra->id),
                 $compra->proveedor,
                 $documento,
 

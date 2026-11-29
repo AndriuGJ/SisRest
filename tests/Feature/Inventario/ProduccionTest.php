@@ -288,9 +288,15 @@ test('scaling rounds consumption up at four decimals and quantity overflow canno
 
 test('history filters reset pagination and only drafts expose editing and confirmation controls', function () {
     $preparacion = borradorProduccion($this->administrador, $this->producto);
+    $folio = 'PREP-'.str_pad((string) $preparacion->id, 8, '0', STR_PAD_LEFT);
+
     Livewire::test(Preparaciones::class)->set('stateFilter', 'confirmada')->assertSee('No se encontraron preparaciones')
-        ->call('clearFilters')->assertSee($preparacion->codigo)->call('gotoPage', 2)->set('search', $preparacion->codigo)->assertSet('paginators.page', 1);
-    $this->get(route('preparaciones.ver', $preparacion))->assertOk()->assertSee('Confirmar producción');
+        ->call('clearFilters')->assertSee($folio)->assertDontSee($preparacion->codigo)
+        ->call('gotoPage', 2)->set('search', $folio)->assertSet('paginators.page', 1)->assertSee($folio)
+        ->set('search', 'PREP-99999999')->assertSee('No se encontraron preparaciones')
+        ->set('search', $preparacion->codigo)->assertSee($folio);
+    $this->get(route('preparaciones.ver', $preparacion))->assertOk()->assertSee($folio)
+        ->assertDontSee($preparacion->codigo)->assertSee('Confirmar producción');
     confirmarProduccion($this->administrador, $preparacion);
     $this->get(route('preparaciones.ver', $preparacion))->assertOk()->assertDontSee('Editar borrador')->assertDontSee('Confirmar producción');
 });

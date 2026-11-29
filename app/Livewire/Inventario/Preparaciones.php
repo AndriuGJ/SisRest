@@ -3,6 +3,7 @@
 namespace App\Livewire\Inventario;
 
 use App\Models\Preparacion;
+use App\Support\Folio;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
@@ -55,7 +56,10 @@ class Preparaciones extends Component
         $consulta = Preparacion::query()->with(['producto', 'usuario'])->latest('fecha')->latest('id');
         $buscar = trim(mb_substr($this->search, 0, 100));
         if ($buscar !== '') {
-            $consulta->where(fn (Builder $query) => $query->where('codigo', 'like', '%'.$buscar.'%')->orWhere('producto_nombre', 'like', '%'.$buscar.'%'));
+            $consulta->where(fn (Builder $query) => $query
+                ->where('codigo', 'like', '%'.$buscar.'%')
+                ->when(Folio::id(Folio::Preparacion, $buscar), fn (Builder $query, int $id) => $query->orWhereKey($id))
+                ->orWhere('producto_nombre', 'like', '%'.$buscar.'%'));
         }
         if (in_array($this->stateFilter, ['borrador', 'confirmada', 'anulada'], true)) {
             $consulta->where('estado', $this->stateFilter);

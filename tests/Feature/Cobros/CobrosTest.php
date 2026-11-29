@@ -3,6 +3,7 @@
 use App\Livewire\Cobros\CobroDetallePantalla;
 use App\Livewire\Cobros\CobroFormulario;
 use App\Livewire\Pos\PedidoPantalla;
+use App\Livewire\Reportes\VentasCobros;
 use App\Models\Articulo;
 use App\Models\Caja;
 use App\Models\Cliente;
@@ -109,7 +110,9 @@ test('combined payment applies only cash net of change and does not touch stock 
     expect($resumen['cobrado'])->toBe('80.00')->and($resumen['esperado'])->toBe('150.00')->and(array_column($resumen['medios'], 'monto'))->toBe(['50.00', '30.00'])
         ->and($pedido->detalles()->first()->cantidad_cobrada)->toBe('4.0000')->and($pedido->fresh()->estado->value)->toBe('en_preparacion');
     $this->get(route('pos.cobro', $cobro))->assertOk()->assertSee('OP-123')->assertSee('Vuelto: S/ 50.00');
-    $this->get(route('cajas.turno', $this->turno))->assertOk()->assertSee('Cobro de venta');
+    Livewire::test(VentasCobros::class)->set('search', $pedido->folio())->assertSee($cobro->folio())->assertDontSee($cobro->codigo)
+        ->set('search', 'PED-99999999')->assertDontSee($cobro->folio());
+    $this->get(route('cajas.turno', $this->turno))->assertOk()->assertSee('Cobro '.$cobro->folio())->assertDontSee($cobro->codigo);
 });
 
 test('families pay selected products and quantities across independent collections', function () {
@@ -262,7 +265,7 @@ test('cashiers can receive only in their authorized boxes and cannot view anothe
     $ajeno = realizarCobro($this->actor, $pedido, $this->turno, seleccionCobros($pedido), ['a' => pagoCobros('yape', '6')]);
     $this->actingAs($cajero)->get(route('pos.cobro', $cobro))->assertOk();
     $this->get(route('pos.cobro', $ajeno))->assertForbidden();
-    Livewire::test(CobroFormulario::class, ['pedido' => $pedido->fresh()])->assertSee($cobro->codigo)->assertDontSee($ajeno->codigo);
+    Livewire::test(CobroFormulario::class, ['pedido' => $pedido->fresh()])->assertSee($cobro->folio())->assertDontSee($ajeno->folio());
     expect($turnoDos->efectivoEsperado())->toBe('6.00')->and($this->turno->efectivoEsperado())->toBe('100.00');
 });
 

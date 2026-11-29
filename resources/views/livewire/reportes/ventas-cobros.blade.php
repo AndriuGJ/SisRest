@@ -172,7 +172,7 @@
                                 <td class="px-4 py-3">
 
                                     <p class="max-w-64 break-all font-medium">
-                                        {{ $operacion->codigo }}
+                                        {{ $operacion->tipo === 'cobro' ? \App\Support\Folio::mostrar(\App\Support\Folio::Cobro, (int) $operacion->cobro_id) : $operacion->codigo }}
                                     </p>
 
                                     <p class="mt-1 whitespace-nowrap text-xs text-zinc-500">
@@ -181,7 +181,7 @@
 
                                     @if ($operacion->tipo === 'devolucion')
                                         <p class="mt-1 text-xs text-zinc-500">
-                                            Cobro: {{ $operacion->codigo_cobro }}
+                                            Cobro: {{ \App\Support\Folio::mostrar(\App\Support\Folio::Cobro, (int) $operacion->cobro_id) }}
                                         </p>
                                     @endif
 
@@ -192,7 +192,7 @@
                                         {{ $operacion->cliente ?: 'Sin cliente' }}
                                     </p>
                                     <p class="mt-1 text-xs text-zinc-500">
-                                        {{ $operacion->pedido }}
+                                        {{ \App\Support\Folio::mostrar(\App\Support\Folio::Pedido, (int) $operacion->pedido_id) }}
                                     </p>
                                 </td>
                                 <td class="px-4 py-3">

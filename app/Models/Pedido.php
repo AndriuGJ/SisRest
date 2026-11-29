@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EstadoPedido;
 use App\Enums\ModalidadPedido;
+use App\Support\Folio;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -37,6 +38,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Pedido extends Model
 {
     protected $table = 'pedidos';
+
+    public function folio(): string
+    {
+        return Folio::mostrar(Folio::Pedido, $this->id);
+    }
 
     protected $fillable = [
         'clave_registro', 'turno_apertura_id', 'salon_nombre', 'mesa_codigo', 'mozo_nombre', 'motivo_anulacion', 'anulado_por',

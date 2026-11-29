@@ -6,6 +6,7 @@ use App\Models\Cobro;
 use App\Models\User;
 use App\Services\Cajas\AccesoCajas;
 use App\Services\Pos\AccesoPos;
+use App\Support\Folio;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -40,8 +41,17 @@ class HistorialCobros extends Component
             ->whereIn('turno_caja_id', AccesoCajas::consulta($actual)->select('id'))
             ->withSum(['devoluciones as importe_devuelto' => fn ($q) => $q->where('estado', 'confirmada')], 'total')->withCasts(['importe_devuelto' => 'decimal:2']);
         if (trim($this->search) !== '') {
-            $buscar = '%'.mb_substr(trim($this->search), 0, 100).'%';
-            $query->where(fn ($q) => $q->where('codigo', 'like', $buscar)->orWhere('grupo_pagador', 'like', $buscar)->orWhere('cliente_nombre', 'like', $buscar)->orWhere('cliente_numero_documento', 'like', $buscar)->orWhereHas('pedido', fn ($p) => $p->where('codigo', 'like', $buscar)));
+            $termino = mb_substr(trim($this->search), 0, 100);
+            $buscar = '%'.$termino.'%';
+            $query->where(fn ($q) => $q
+                ->where('codigo', 'like', $buscar)
+                ->when(Folio::id(Folio::Cobro, $termino), fn ($q, int $id) => $q->orWhereKey($id))
+                ->orWhere('grupo_pagador', 'like', $buscar)
+                ->orWhere('cliente_nombre', 'like', $buscar)
+                ->orWhere('cliente_numero_documento', 'like', $buscar)
+                ->orWhereHas('pedido', fn ($pedido) => $pedido
+                    ->where('codigo', 'like', $buscar)
+                    ->when(Folio::id(Folio::Pedido, $termino), fn ($q, int $id) => $q->orWhereKey($id))));
         }
         if ($this->devolucionFilter === 'con') {
             $query->whereHas('devoluciones', fn ($q) => $q->where('estado', 'confirmada'));

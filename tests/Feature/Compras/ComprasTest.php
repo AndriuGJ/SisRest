@@ -5,6 +5,7 @@ use App\Livewire\Compras\CompraFormulario;
 use App\Livewire\Compras\Compras;
 use App\Livewire\Compras\Proveedores;
 use App\Livewire\Compras\ProveedorFormulario;
+use App\Livewire\Reportes\ComprasReporte;
 use App\Models\Articulo;
 use App\Models\Caja;
 use App\Models\Compra;
@@ -272,13 +273,19 @@ test('payment permissions are checked after dialog and other users drafts remain
 });
 
 test('history snapshots survive renames and lists filter by provider debt dates state and text', function () {
-    $compra = recibirCompra($this->actor, crearCompra($this->actor, $this->proveedor, $this->arroz));
+    $fechaCompra = now()->subDay()->toDateString();
+    $compra = recibirCompra($this->actor, crearCompra($this->actor, $this->proveedor, $this->arroz, ['fecha' => $fechaCompra]));
     $this->proveedor->update(['nombre' => 'Nombre nuevo']);
     $this->arroz->update(['nombre' => 'Arroz nuevo']);
     $this->get(route('compras.ver', $compra))->assertOk()->assertSee('Distribuidora de prueba')->assertSee('Arroz (ejemplo)');
-    Livewire::test(Compras::class)->set('saldoFilter', 'pendiente')->assertSee($compra->codigo)->set('saldoFilter', 'pagada')->assertDontSee($compra->codigo);
-    Livewire::test(Compras::class)->set('proveedorId', '99999')->assertDontSee($compra->codigo)->call('clearFilters')->set('from', 'fecha-invalida')->assertSee($compra->codigo);
-    Livewire::test(Compras::class)->set('stateFilter', 'borrador')->assertDontSee($compra->codigo);
+    $folio = 'COMP-'.str_pad((string) $compra->id, 8, '0', STR_PAD_LEFT);
+    Livewire::test(Compras::class)->set('search', strtolower($folio))->assertSee($folio)->assertDontSee($compra->codigo)
+        ->set('search', $compra->codigo)->assertSee($folio);
+    Livewire::test(ComprasReporte::class)->set('from', $fechaCompra)->set('search', $folio)->assertSee($folio)->assertDontSee($compra->codigo)
+        ->set('search', 'COMP-99999999')->assertDontSee($folio);
+    Livewire::test(Compras::class)->set('saldoFilter', 'pendiente')->assertSee($compra->folio())->set('saldoFilter', 'pagada')->assertDontSee($compra->folio());
+    Livewire::test(Compras::class)->set('proveedorId', '99999')->assertDontSee($compra->folio())->call('clearFilters')->set('from', 'fecha-invalida')->assertSee($compra->folio());
+    Livewire::test(Compras::class)->set('stateFilter', 'borrador')->assertDontSee($compra->folio());
     Livewire::test(Proveedores::class)->set('search', 'Nombre nuevo')->assertSee('Nombre nuevo')->set('stateFilter', 'inactivo')->assertDontSee('Nombre nuevo');
 });
 

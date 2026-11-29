@@ -356,7 +356,7 @@
                         <strong>{{ $compra->proveedor }}</strong>
 
                         <p class="secundario">
-                            {{ $compra->codigo }}
+                            {{ \App\Support\Folio::mostrar(\App\Support\Folio::Compra, (int) $compra->id) }}
                         </p>
                     </td>
 

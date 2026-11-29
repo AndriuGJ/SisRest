@@ -7,6 +7,7 @@ use App\Models\Caja;
 use App\Models\Cliente;
 use App\Models\Mesa;
 use App\Models\MovimientoInventario;
+use App\Models\NotaPredeterminada;
 use App\Models\OcupacionMesa;
 use App\Models\Pedido;
 use App\Models\Producto;
@@ -66,6 +67,28 @@ test('POS requires consultation and action permissions while photos work for aut
     // La ruta de fotografía ya permite POS sin conceder acceso al catálogo administrativo.
     $this->get(route('productos.imagen', $this->producto))->assertNotFound();
     $this->get(route('productos.index'))->assertForbidden();
+});
+
+test('POS adds active preset notes to custom text and saves the combined product note', function () {
+    $pedido = abrirPedidoPos($this->actor, $this->turno, $this->mesa);
+    $picante = NotaPredeterminada::where('texto', 'Picante')->firstOrFail();
+    $inactiva = NotaPredeterminada::factory()->create(['texto' => 'Nota desactivada de prueba', 'activo' => false]);
+
+    $componente = Livewire::test(PedidoPantalla::class, ['pedido' => $pedido])->call('addProduct', $this->producto->id);
+    $clave = array_key_first($componente->get('filas'));
+    $componente->call('editarNota', $clave)
+        ->assertSee('Picante')
+        ->assertSee('Término medio')
+        ->assertDontSee($inactiva->texto)
+        ->set('notaEdicion', 'Sin cebolla')
+        ->call('agregarNotaPredeterminada', $picante->id)
+        ->call('agregarNotaPredeterminada', $picante->id)
+        ->assertSet('notaEdicion', 'Sin cebolla, Picante')
+        ->call('guardarNota')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($pedido->detalles()->firstOrFail()->nota)->toBe('Sin cebolla, Picante');
 });
 
 test('opening a table requires a live box occupies it once and records origin and responsible snapshots', function () {

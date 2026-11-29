@@ -206,7 +206,7 @@
                                     </p>
 
                                     <p class="mt-1 max-w-64 break-all text-xs text-zinc-500">
-                                        {{ $compra->codigo }}
+                                        {{ \App\Support\Folio::mostrar(\App\Support\Folio::Compra, (int) $compra->id) }}
                                     </p>
                                 </td>
 

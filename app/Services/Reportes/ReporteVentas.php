@@ -5,13 +5,14 @@ namespace App\Services\Reportes;
 use App\Enums\EstadoCobro;
 use App\Enums\EstadoDevolucion;
 use App\Models\Caja;
-use App\Models\User;
 use App\Models\Cobro;
 use App\Models\Devolucion;
+use App\Models\User;
 use App\Services\Cajas\AccesoCajas;
+use App\Support\Folio;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -142,6 +143,8 @@ public function consulta(User $actor, array $filtros): Builder
         ])
         ->selectRaw("
             cobros.id AS operacion_id,
+            cobros.id AS cobro_id,
+            p.id AS pedido_id,
             cobros.codigo AS codigo,
             cobros.codigo AS codigo_cobro,
             p.codigo AS pedido,
@@ -167,6 +170,8 @@ public function consulta(User $actor, array $filtros): Builder
         ])
         ->selectRaw("
             devoluciones.id AS operacion_id,
+            c.id AS cobro_id,
+            p.id AS pedido_id,
             devoluciones.codigo AS codigo,
             c.codigo AS codigo_cobro,
             p.codigo AS pedido,
@@ -230,7 +235,9 @@ public function consulta(User $actor, array $filtros): Builder
             $q->where('codigo', 'like', '%'.$buscar.'%')
                 ->orWhere('codigo_cobro', 'like', '%'.$buscar.'%')
                 ->orWhere('pedido', 'like', '%'.$buscar.'%')
-                ->orWhere('cliente', 'like', '%'.$buscar.'%');
+                ->orWhere('cliente', 'like', '%'.$buscar.'%')
+                ->when(Folio::id(Folio::Cobro, $buscar), fn (Builder $q, int $id) => $q->orWhere('cobro_id', $id))
+                ->when(Folio::id(Folio::Pedido, $buscar), fn (Builder $q, int $id) => $q->orWhere('pedido_id', $id));
         });
     }
 

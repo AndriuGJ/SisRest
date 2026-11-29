@@ -1,6 +1,38 @@
 <?php
 
 return [
+    'date' => 'Ingresa una fecha válida para :attribute.',
+    'after' => 'La fecha de :attribute debe ser posterior a :date.',
+    'before' => 'La fecha de :attribute debe ser anterior a :date.',
+    'between' => [
+        'array' => 'El campo :attribute debe contener entre :min y :max elementos.',
+        'file' => 'El archivo de :attribute debe pesar entre :min y :max kilobytes.',
+        'numeric' => 'El campo :attribute debe estar entre :min y :max.',
+        'string' => 'El campo :attribute debe tener entre :min y :max caracteres.',
+    ],
+    'current_password' => 'La contraseña actual es incorrecta.',
+    'decimal' => 'El campo :attribute debe tener :decimal cifras decimales.',
+    'digits' => 'El campo :attribute debe tener :digits dígitos.',
+    'dimensions' => 'Las dimensiones de la imagen de :attribute no son válidas.',
+    'enum' => 'El valor seleccionado para :attribute no es válido.',
+    'file' => 'El campo :attribute debe ser un archivo.',
+    'image' => 'El campo :attribute debe ser una imagen.',
+    'mimes' => 'El archivo de :attribute debe ser de tipo :values.',
+    'password' => [
+        'letters' => 'El campo :attribute debe contener al menos una letra.',
+        'mixed' => 'El campo :attribute debe contener al menos una mayúscula y una minúscula.',
+        'numbers' => 'El campo :attribute debe contener al menos un número.',
+        'symbols' => 'El campo :attribute debe contener al menos un símbolo.',
+        'uncompromised' => 'Esta contraseña apareció en una filtración de datos. Elige otra.',
+    ],
+    'same' => 'El campo :attribute debe coincidir con :other.',
+    'size' => [
+        'array' => 'El campo :attribute debe contener :size elementos.',
+        'file' => 'El archivo de :attribute debe pesar :size kilobytes.',
+        'numeric' => 'El campo :attribute debe ser igual a :size.',
+        'string' => 'El campo :attribute debe tener :size caracteres.',
+    ],
+    'uploaded' => 'No se pudo subir el archivo de :attribute.',
     'date_format' => 'Ingresa una fecha válida con el formato :format.',
     'before_or_equal' => 'La fecha de :attribute no puede ser posterior a :date.',
     'gt' => ['numeric' => 'El campo :attribute debe ser mayor que :value.'],
@@ -27,11 +59,13 @@ return [
     'prohibited' => 'El campo :attribute no puede modificarse aquí.',
     'regex' => 'El formato de :attribute no es válido.',
     'min' => [
+        'file' => 'El archivo de :attribute debe pesar al menos :min kilobytes.',
         'string' => 'El campo :attribute debe tener al menos :min caracteres.',
         'array' => 'El campo :attribute debe contener al menos :min elementos.',
         'numeric' => 'El campo :attribute debe ser al menos :min.',
     ],
     'max' => [
+        'file' => 'El archivo de :attribute no debe superar :max kilobytes.',
         'string' => 'El campo :attribute no debe superar :max caracteres.',
         'array' => 'El campo :attribute no debe superar :max elementos.',
         'numeric' => 'El campo :attribute no debe superar :max.',
@@ -39,6 +73,15 @@ return [
     'attributes' => [
         'name' => 'nombre', 'username' => 'usuario', 'email' => 'correo',
         'roleId' => 'rol', 'password' => 'contraseña', 'password_confirmation' => 'confirmación de contraseña',
+        'motivo' => 'motivo',
+        'motivoId' => 'motivo de anulación',
+        'motivoCopia' => 'motivo de reimpresión',
+        'motivoAjuste' => 'motivo del ajuste',
+        'notaEdicion' => 'indicaciones',
+        'texto' => 'texto de la nota',
+        'claveActual' => 'clave actual',
+        'claveNueva' => 'clave nueva',
+        'claveConfirmacion' => 'confirmación de la clave',
         'newPassword' => 'nueva contraseña', 'newPassword_confirmation' => 'confirmación de contraseña',
     ],
 ];

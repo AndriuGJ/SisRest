@@ -1,6 +1,6 @@
 <div class="mx-auto w-full max-w-7xl space-y-5">
     <header class="flex flex-wrap items-start justify-between gap-4">
-        <div><p class="mb-1 text-xs font-medium tracking-wide text-zinc-500">INVENTARIO · {{ $preparacion->codigo }}</p><h1 class="text-2xl font-semibold tracking-tight">{{ $preparacion->producto_nombre ?? $preparacion->producto->nombre }}</h1><p class="mt-1 text-sm text-zinc-500">{{ $preparacion->fecha->format('d/m/Y') }} · Registrado por {{ $preparacion->usuario->name }}</p></div>
+        <div><p class="mb-1 text-xs font-medium tracking-wide text-zinc-500">INVENTARIO · {{ $preparacion->folio() }}</p><h1 class="text-2xl font-semibold tracking-tight">{{ $preparacion->producto_nombre ?? $preparacion->producto->nombre }}</h1><p class="mt-1 text-sm text-zinc-500">{{ $preparacion->fecha->format('d/m/Y') }} · Registrado por {{ $preparacion->usuario->name }}</p></div>
         <div class="flex flex-wrap gap-2"><flux:button href="{{ route('preparaciones.index') }}" wire:navigate>Volver al historial</flux:button>
             @if($preparacion->estado->value === 'borrador')
                 @if(auth()->user()->can('preparaciones.crear') && ($preparacion->usuario_id === auth()->id() || auth()->user()->can('preparaciones.confirmar')))

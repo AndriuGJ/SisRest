@@ -327,7 +327,7 @@
                     </td>
 
                     <td>
-                        <strong>{{ $operacion->codigo }}</strong>
+                        <strong>{{ $operacion->tipo === 'cobro' ? \App\Support\Folio::mostrar(\App\Support\Folio::Cobro, (int) $operacion->cobro_id) : $operacion->codigo }}</strong>
 
                         <p class="secundario">
                             {{ \Carbon\CarbonImmutable::parse($operacion->fecha)->format('d/m/Y H:i') }}
@@ -335,7 +335,7 @@
 
                         @if ($operacion->tipo === 'devolucion')
                             <p class="secundario">
-                                Cobro: {{ $operacion->codigo_cobro }}
+                                Cobro: {{ \App\Support\Folio::mostrar(\App\Support\Folio::Cobro, (int) $operacion->cobro_id) }}
                             </p>
                         @endif
                     </td>
@@ -344,7 +344,7 @@
                         {{ $operacion->cliente ?: 'Sin cliente' }}
 
                         <p class="secundario">
-                            {{ $operacion->pedido }}
+                            {{ \App\Support\Folio::mostrar(\App\Support\Folio::Pedido, (int) $operacion->pedido_id) }}
                         </p>
                     </td>
 

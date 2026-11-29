@@ -2,7 +2,7 @@
     <header class="cobro-header">
         <div>
             <h1>Detalle del pedido</h1>
-            <p>{{ $pedido->codigo }} ·
+            <p>{{ $pedido->folio() }} ·
                 {{ $pedido->modalidad->value === 'mesa' ? 'Mesa ' . ($pedido->mesa_codigo ?? $pedido->mesa?->codigo) : ($pedido->modalidad->value === 'rapida' ? 'Para llevar' : 'Delivery') }}
             </p>
         </div>
@@ -127,7 +127,7 @@
                         <div class="mt-3 divide-y divide-zinc-200 dark:divide-zinc-700">
                             @foreach ($historial as $cobro)
                                 <a href="{{ route('ventas.cobro', $cobro) }}" wire:navigate
-                                    class="flex justify-between gap-3 py-3 text-sm"><span>{{ $cobro->grupo_pagador ?? $cobro->codigo }}<span
+                                    class="flex justify-between gap-3 py-3 text-sm"><span>{{ $cobro->grupo_pagador ?? $cobro->folio() }}<span
                                             class="mt-1 block text-xs text-zinc-500">{{ $cobro->cobrado_at?->format('d/m/Y H:i') }}
                                             · {{ ucfirst($cobro->estado->value) }}</span></span><strong
                                         class="whitespace-nowrap">S/ {{ $cobro->total }}</strong></a>

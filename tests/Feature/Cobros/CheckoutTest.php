@@ -95,7 +95,7 @@ test('checkout release confirms stock delivery and one print while retries never
     $ui->call('confirmCharge', true)->assertHasNoErrors();
     expect(Cobro::count())->toBe(1)->and(MovimientoCaja::count())->toBe(1)->and(MovimientoInventario::where('tipo', 'entrega')->count())->toBe(1)->and(TrabajoImpresion::count())->toBe(1);
     $this->transporte->shouldHaveReceived('enviar')->once();
-    $this->get(route('ventas.cobros'))->assertOk()->assertSee(Cobro::firstOrFail()->codigo);
+    $this->get(route('ventas.cobros'))->assertOk()->assertSee(Cobro::firstOrFail()->folio());
     $this->get(route('ventas.cobro', Cobro::firstOrFail()))->assertOk();
 });
 

@@ -4,6 +4,7 @@ namespace App\Livewire\Compras;
 
 use App\Models\Compra;
 use App\Models\Proveedor;
+use App\Support\Folio;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
@@ -62,7 +63,11 @@ class Compras extends Component
         $query = Compra::with(['proveedor', 'pagos'])->latest('fecha')->latest('id');
         $buscar = trim(mb_substr($this->search, 0, 100));
         if ($buscar !== '') {
-            $query->where(fn (Builder $q) => $q->where('codigo', 'like', '%'.$buscar.'%')->orWhere('proveedor_nombre', 'like', '%'.$buscar.'%')->orWhere('numero', 'like', '%'.$buscar.'%'));
+            $query->where(fn (Builder $q) => $q
+                ->where('codigo', 'like', '%'.$buscar.'%')
+                ->when(Folio::id(Folio::Compra, $buscar), fn (Builder $q, int $id) => $q->orWhereKey($id))
+                ->orWhere('proveedor_nombre', 'like', '%'.$buscar.'%')
+                ->orWhere('numero', 'like', '%'.$buscar.'%'));
         }
         if (in_array($this->stateFilter, ['borrador', 'confirmada', 'anulada'], true)) {
             $query->where('estado', $this->stateFilter);

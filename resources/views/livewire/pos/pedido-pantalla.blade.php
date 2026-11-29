@@ -17,7 +17,7 @@
             @empty<p class="col-span-full py-16 text-center text-sm text-zinc-500">No se encontraron productos.</p>@endforelse</div><div>{{ $productos->links() }}</div>
         </div>
         <aside id="pedido-resumen" class="pedido-resumen flex min-w-0 flex-col border-t border-zinc-200 dark:border-zinc-700">
-            <div class="flex items-start justify-between gap-3 border-b border-zinc-200 p-4 dark:border-zinc-700"><div class="min-w-0"><h2 class="font-semibold">Pedido</h2><p class="pedido-codigo mt-1 break-all text-[10px]">{{ $pedido->codigo }}</p><p class="pedido-responsable mt-2 flex items-center gap-1 text-xs"><flux:icon.user class="size-4 shrink-0"/>{{ $pedido->mozo_nombre ?? $pedido->mozo?->name }}</p><div class="mt-2"><x-estado :estado="$pedido->estado->value">{{ ucfirst(str_replace('_',' ',$pedido->estado->value)) }}</x-estado></div></div>@if($editable)<div class="flex items-center gap-2">@can('pedidos.enviar')<flux:button variant="primary" size="sm" wire:click="anadir" wire:loading.attr="disabled" :disabled="count($filasVista) === 0" icon="plus">Añadir</flux:button>@endcan
+            <div class="flex items-start justify-between gap-3 border-b border-zinc-200 p-4 dark:border-zinc-700"><div class="min-w-0"><h2 class="font-semibold">Pedido</h2><p class="pedido-codigo mt-1 break-all text-[10px]">{{ $pedido->folio() }}</p><p class="pedido-responsable mt-2 flex items-center gap-1 text-xs"><flux:icon.user class="size-4 shrink-0"/>{{ $pedido->mozo_nombre ?? $pedido->mozo?->name }}</p><div class="mt-2"><x-estado :estado="$pedido->estado->value">{{ ucfirst(str_replace('_',' ',$pedido->estado->value)) }}</x-estado></div></div>@if($editable)<div class="flex items-center gap-2">@can('pedidos.enviar')<flux:button variant="primary" size="sm" wire:click="anadir" wire:loading.attr="disabled" :disabled="count($filasVista) === 0" icon="plus">Añadir</flux:button>@endcan
                 @can('pedidos.anular_enviados')@if(!$pedido->mesa_id || auth()->user()->can('mesas.liberar'))<flux:button class="pedido-anular-total" size="sm" variant="ghost" icon="no-symbol" wire:click="openCancelOrder" aria-label="Anular pedido completo" title="Anular pedido completo"/>@endif @endcan</div>@endif</div>
             <div class="pedido-lineas flex-1 divide-y divide-zinc-100 dark:divide-zinc-800">
             @forelse($gruposPedido as $grupoKey=>$grupo)
@@ -43,7 +43,27 @@
     </section>
     @include('livewire.pos.historial-productos')
     <livewire:pos.acciones-producto :pedido-id="$pedido->id" :key="'acciones-pedido-'.$pedido->id" />
-    <flux:modal wire:model="showNote" class="w-full md:max-w-md"><form wire:submit="guardarNota" class="space-y-4"><flux:heading size="lg">Nota del producto</flux:heading><flux:textarea wire:model="notaEdicion" label="Indicaciones" maxlength="500" rows="3" placeholder="Sin cebolla, poco picante…"/><div class="flex justify-end gap-2"><flux:button type="button" wire:click="$set('showNote',false)">Cancelar</flux:button><flux:button variant="primary" type="submit">Guardar nota</flux:button></div></form></flux:modal>
+    <flux:modal wire:model="showNote" class="w-full md:max-w-md">
+        <form wire:submit="guardarNota" class="space-y-4">
+            <flux:heading size="lg">Nota del producto</flux:heading>
+            @if (count($notasPredeterminadas))
+                <div class="flex flex-wrap gap-2" role="group" aria-label="Notas predeterminadas">
+                    @foreach ($notasPredeterminadas as $nota)
+                        <flux:button wire:key="pos-nota-{{ $nota->id }}" type="button" size="sm"
+                            wire:click="agregarNotaPredeterminada({{ $nota->id }})">
+                            {{ $nota->texto }}
+                        </flux:button>
+                    @endforeach
+                </div>
+            @endif
+            <flux:textarea wire:model="notaEdicion" label="Indicaciones" maxlength="500" rows="3"
+                placeholder="Sin cebolla, poco picante…" />
+            <div class="flex justify-end gap-2">
+                <flux:button type="button" wire:click="$set('showNote', false)">Cancelar</flux:button>
+                <flux:button variant="primary" type="submit">Guardar nota</flux:button>
+            </div>
+        </form>
+    </flux:modal>
     @can('pedidos.anular_enviados')<flux:modal wire:model="showCancelOrder" class="w-full md:max-w-lg"><form wire:submit="reviewCancelOrder" class="space-y-4"><flux:heading size="lg">Anular pedido completo</flux:heading><p class="text-sm text-zinc-500">Se anularán productos y borradores y se liberará la mesa. No admite cobros o entregas previas.</p>@if($errors->any())<p role="alert" class="text-sm text-red-700">{{ $errors->first() }}</p>@endif<x-pos.motivos-anulacion :motivos="$motivosAnulacion" :seleccionado="$motivoAnulacionId" /><div class="flex justify-end gap-2"><flux:button type="button" wire:click="cancelarConfirmacionAnulacion">Cancelar</flux:button><flux:button variant="danger" type="submit" wire:loading.attr="disabled">Revisar anulación</flux:button></div></form></flux:modal>@endcan
     @can('pedidos.editar')<flux:modal wire:model="showDiscard" class="w-full md:max-w-lg"><form wire:submit="requestDiscard" class="space-y-4"><flux:heading size="lg">Descartar borrador completo</flux:heading><p class="text-sm text-zinc-500">Se conservará como anulado y su mesa quedará libre. No se modificarán existencias ni pagos.</p>@if($errors->any())<p role="alert" class="text-sm text-red-700">{{ $errors->first() }}</p>@endif<x-pos.motivos-anulacion :motivos="$motivosAnulacion" :seleccionado="$motivoAnulacionId" /><div class="flex justify-end gap-2"><flux:button type="button" wire:click="cancelarConfirmacionAnulacion">Cancelar</flux:button><flux:button variant="danger" type="submit" wire:loading.attr="disabled">Revisar descarte</flux:button></div></form></flux:modal>@endcan
     <x-pos.confirmar-anulacion :resumen="$resumenAnulacion" :confirmar="$tipoAnulacionRevisada === 'borrador' ? 'confirmDiscard' : 'confirmCancelOrder'" />

@@ -24,8 +24,14 @@ use App\Livewire\Configuracion\AparienciaPantalla;
 use App\Livewire\Configuracion\Destinos;
 use App\Livewire\Configuracion\EmpresaPantalla;
 use App\Livewire\Configuracion\Impresoras;
+use App\Livewire\Configuracion\MediosPago;
 use App\Livewire\Configuracion\Mesas;
+use App\Livewire\Configuracion\MotivosAnulacion;
+use App\Livewire\Configuracion\NotasPredeterminadas;
 use App\Livewire\Configuracion\Salones;
+use App\Livewire\Configuracion\SeguridadAnulaciones;
+use App\Livewire\Configuracion\TiposDocumento;
+use App\Livewire\Dashboard\PanelDashboard;
 use App\Livewire\Devoluciones\DevolucionFormulario;
 use App\Livewire\Devoluciones\DevolucionPantalla;
 use App\Livewire\Facturacion\ComprobantePantalla;
@@ -46,17 +52,13 @@ use App\Livewire\Inventario\RecetaFormulario;
 use App\Livewire\Pos\PedidoPantalla;
 use App\Livewire\Pos\PedidosAtencion;
 use App\Livewire\Pos\Pos;
-use Illuminate\Support\Facades\Route;
-use App\Livewire\Dashboard\PanelDashboard;
-use App\Livewire\Reportes\VentasCobros;
-use App\Livewire\Reportes\ProductosVendidos;
 use App\Livewire\Reportes\CajasArqueos;
-use App\Livewire\Reportes\InventarioKardex;
 use App\Livewire\Reportes\ComprasReporte;
 use App\Livewire\Reportes\ComprobantesReporte;
-use App\Livewire\Configuracion\MediosPago;
-use App\Livewire\Configuracion\TiposDocumento;
-use App\Livewire\Configuracion\SeguridadAnulaciones;
+use App\Livewire\Reportes\InventarioKardex;
+use App\Livewire\Reportes\ProductosVendidos;
+use App\Livewire\Reportes\VentasCobros;
+use Illuminate\Support\Facades\Route;
 
 Route::get('marca/logo/{archivo}', LogoEmpresaController::class)->name('marca.logo');
 
@@ -174,6 +176,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('destinos', Destinos::class)->name('destinos');
         Route::get('medios-pago', MediosPago::class)->name('medios-pago');
         Route::get('tipos-documento', TiposDocumento::class)->name('tipos-documento');
+        Route::get('notas-predeterminadas', NotasPredeterminadas::class)->name('notas-predeterminadas');
+        Route::get('motivos-anulacion', MotivosAnulacion::class)->name('motivos-anulacion');
         Route::get('seguridad-anulaciones', SeguridadAnulaciones::class)->name('seguridad-anulaciones');
     });
 

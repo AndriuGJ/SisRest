@@ -224,6 +224,10 @@ test('prebill records a new version only when its content changes and old copies
     realizarCobroImpresion($this->actor, $pedido, $this->turno, seleccionCobrosImpresion($pedido, [$this->gaseosa->id => 1]), ['a' => pagoCobrosImpresion('yape', '6')]);
     $dos = imprimirOperativo($this->actor, $s);
     $copia = imprimirOperativo($this->actor, $s, $uno->id);
+    $impresion = app(ImpresionOperativa::class);
+    expect($impresion->texto($uno))->toContain($pedido->folio())->not->toContain($pedido->codigo);
+    expect($impresion->texto($dos))->toContain($pedido->folio());
+    expect($impresion->texto($copia))->toContain($pedido->folio());
     expect($dos->id)->not->toBe($uno->id)->and($dos->contenido['totales'][3]['monto'])->toBe('6.00')->and($copia->contenido)->toBe($uno->contenido)->and($copia->contenido['totales'][3]['monto'])->toBe('12.00')->and(app(ImpresionOperativa::class)->texto($copia))->toContain('COPIA / REIMPRESION');
 });
 
@@ -245,7 +249,7 @@ test('ticket prints original combined payments applied and change without touchi
     $cash = $this->turno->efectivoEsperado();
     $job = imprimirOperativo($this->actor, solicitudImpresion('ticket', $cobro->id, $this->turno->caja_id));
     $texto = app(ImpresionOperativa::class)->texto($job);
-    expect($texto)->toContain('TICKET DE COBRO')->toContain('NO ES BOLETA NI FACTURA')->toContain('Vuelto S/ 15.00')->toContain('Yape')->and($job->contenido['pagos'][0]['monto'])->toBe('5.00')->and($job->contenido['pagos'][1]['monto'])->toBe('7.00')->and($cobro->fresh()->toArray())->toBe($antes)->and($this->turno->efectivoEsperado())->toBe($cash)->and(MovimientoInventario::count())->toBe(0);
+    expect($texto)->toContain('TICKET DE COBRO', $cobro->folio())->not->toContain($cobro->codigo)->toContain('NO ES BOLETA NI FACTURA')->toContain('Vuelto S/ 15.00')->toContain('Yape')->and($job->contenido['pagos'][0]['monto'])->toBe('5.00')->and($job->contenido['pagos'][1]['monto'])->toBe('7.00')->and($cobro->fresh()->toArray())->toBe($antes)->and($this->turno->efectivoEsperado())->toBe($cash)->and(MovimientoInventario::count())->toBe(0);
 });
 
 test('receipt copy preserves company client and payment snapshots despite later configuration changes', function () {
@@ -555,7 +559,7 @@ test('kitchen command prints only its concise header and consumption without com
     $job = imprimirOperativo($this->actor, solicitudImpresion('comanda', $envio->id));
     $texto = app(ImpresionOperativa::class)->texto($job);
     expect($job->contenido['logo'])->toBeNull()->and($job->contenido['empresa'])->toBe([])
-        ->and($texto)->toContain('COMANDA', $pedido->codigo, 'LOTE 1', 'FECHA: '.$envio->enviado_at->timezone('America/Lima')->format('d/m/Y H:i'), 'MESA: MESA 1', 'PLATOS E INSUMOS', '1 x Chaufa', 'NOTA: Sin cebolla')
+        ->and($texto)->toContain('COMANDA', $pedido->folio(), 'LOTE 1', 'FECHA: '.$envio->enviado_at->timezone('America/Lima')->format('d/m/Y H:i'), 'MESA: MESA 1', 'PLATOS E INSUMOS', '1 x Chaufa', 'NOTA: Sin cebolla')
         ->not->toContain('Restaurante de prueba', 'RUC:', 'Av. Prueba', 'Tel:', 'Mozo:', 'Comensales:', 'Destino:', 'Sin iniciar:', 'Listos:', 'Origen:', 'Generado:', 'Impresion:', 'Por:', 'Verificar lote');
     $copia = app(TicketOperativo::class)->texto($job->contenido, $ancho, true);
     expect($copia)->toContain('COPIA / REIMPRESION', 'NO DUPLICAR PREPARACION', 'Sin cebolla')->not->toContain('Restaurante de prueba');

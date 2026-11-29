@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Configuracion\BloqueaImpresion;
 use App\Services\Configuracion\GestionImpresoras;
 use App\Services\Pos\AccesoPos;
+use App\Support\Folio;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -112,7 +113,25 @@ class ImpresionOperativa
             throw ValidationException::withMessages(['impresion' => 'Este trabajo histórico no tiene una vista previa compatible.']);
         }
 
-        return $this->ticket->texto($trabajo->contenido, $trabajo->configuracion['ancho_mm'], $trabajo->reimpresion_de_id !== null, '#'.$trabajo->id, $trabajo->created_at?->timezone('America/Lima')->format('d/m/Y H:i') ?? '', $trabajo->usuario_nombre ?? '', $trabajo->motivo_reimpresion ?? '');
+        $contenido = $this->contenidoVisible($trabajo->contenido, $trabajo->tipo->value, $trabajo->documento_id, $trabajo->pedido_id);
+
+        return $this->ticket->texto($contenido, $trabajo->configuracion['ancho_mm'], $trabajo->reimpresion_de_id !== null, '#'.$trabajo->id, $trabajo->created_at?->timezone('America/Lima')->format('d/m/Y H:i') ?? '', $trabajo->usuario_nombre ?? '', $trabajo->motivo_reimpresion ?? '');
+    }
+
+    /**
+     * @param  Contenido  $contenido
+     * @return Contenido
+     */
+    public function contenidoVisible(array $contenido, string $tipo, int $documentoId, ?int $pedidoId): array
+    {
+        if ($tipo === 'ticket') {
+            $contenido['referencia'] = Folio::mostrar(Folio::Cobro, $documentoId);
+        } elseif ($pedidoId !== null && in_array($tipo, ['precuenta', 'comanda'], true)) {
+            $sufijo = strstr($contenido['referencia'], ' / ');
+            $contenido['referencia'] = Folio::mostrar(Folio::Pedido, $pedidoId).($sufijo ?: '');
+        }
+
+        return $contenido;
     }
 
     /**

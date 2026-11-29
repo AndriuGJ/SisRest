@@ -9,6 +9,7 @@ use App\Models\CategoriaProducto;
 use App\Models\EnvioCocina;
 use App\Models\EnvioCocinaDetalle;
 use App\Models\MotivoAnulacion;
+use App\Models\NotaPredeterminada;
 use App\Models\Pedido;
 use App\Models\PedidoDetalle;
 use App\Models\TrabajoImpresion;
@@ -216,9 +217,36 @@ class PedidoPantalla extends Component
         $this->pedido();
         $fila = $this->paraVista($this->filas)[$clave] ?? null;
         abort_unless($fila !== null, 404);
+        $this->resetValidation('notaEdicion');
         $this->notaClave = $clave;
         $this->notaEdicion = $fila['nota'];
         $this->showNote = true;
+    }
+
+    public function agregarNotaPredeterminada(int $id): void
+    {
+        Gate::forUser($this->actor())->authorize('pedidos.editar');
+        $this->pedido();
+        abort_unless($this->showNote && isset($this->filas[$this->notaClave]), 404);
+        $nota = NotaPredeterminada::where('activo', true)->findOrFail($id);
+        $actual = trim($this->notaEdicion);
+
+        if (in_array($nota->texto, array_map(trim(...), explode(', ', $actual)), true)) {
+            return;
+        }
+
+        $texto = $actual === '' ? $nota->texto : $actual.', '.$nota->texto;
+        if (mb_strlen($texto) > 500) {
+            $this->addError('notaEdicion', __('validation.max.string', [
+                'attribute' => __('validation.attributes.notaEdicion'),
+                'max' => 500,
+            ]));
+
+            return;
+        }
+
+        $this->resetValidation('notaEdicion');
+        $this->notaEdicion = $texto;
     }
 
     public function guardarNota(): void
@@ -777,6 +805,7 @@ class PedidoPantalla extends Component
         }
 
         return view('livewire.pos.pedido-pantalla', ['motivosAnulacion' => MotivoAnulacion::where('activo', true)->orderBy('orden')->orderBy('nombre')->get(), 'pedido' => $pedido, 'productos' => $catalogo->paginate(18), 'seleccionados' => $seleccionados,
+            'notasPredeterminadas' => $this->showNote ? NotaPredeterminada::where('activo', true)->orderBy('texto')->get() : [],
             'gruposPedido' => $grupos, 'filasVista' => $filasVista, 'categorias' => CategoriaProducto::where('activo', true)->orderBy('orden')->get(),  'total' => $total,
             'anulaciones' => AnulacionPedido::with('detalles')->where('pedido_id', $pedido->id)->latest('id')->limit(20)->get(),
             'beneficiosHistorial' => BeneficioPedido::where('pedido_id', $pedido->id)->latest('id')->limit(20)->get(),

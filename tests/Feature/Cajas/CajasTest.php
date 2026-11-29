@@ -216,7 +216,7 @@ test('supplier cash payment uses an open UI-created shift and closure blocks lat
     $servicio->confirmar($this->actor, $compra->id, GestionCompras::huella($compra->fresh()), (string) Str::uuid(), $datos);
     Livewire::test(CompraDetalle::class, ['compra' => $compra])->call('requestPayment')->set('pago', $datos)->call('reviewPayment')->call('execute')->assertHasNoErrors();
     expect($turno->efectivoEsperado())->toBe('90.00')->and($compra->saldoPendiente())->toBe('10.00')->and(PagoCompra::count())->toBe(1);
-    Livewire::test(TurnoDetalle::class, ['turno' => $turno])->set('origenFilter', 'proveedor')->assertSee('Pago a proveedor')->assertSee('Pago de compra');
+    Livewire::test(TurnoDetalle::class, ['turno' => $turno])->set('origenFilter', 'proveedor')->assertSee('Pago a proveedor')->assertSee('Pago de compra '.$compra->folio())->assertDontSee($compra->codigo);
     arqueoCajaPrueba($this->actor, $turno, 'cierre', '90');
     expect(fn () => $servicio->registrarPago($this->actor, $compra->id, (string) Str::uuid(), $datos))->toThrow(ValidationException::class);
     expect($compra->saldoPendiente())->toBe('10.00');

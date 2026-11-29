@@ -445,13 +445,15 @@ test('searchable receipt history includes closed attentions and respects current
     $dev = reintegroDev($this->actor, $cobro, $this->turno);
     $otro = fichaDev($this->actor, $this->turno, $this->gaseosa);
     $this->get(route('pos.cobros'))->assertOk()->assertSee('Historial de cobros');
-    Livewire::test(HistorialCobros::class)->set('search', $cobro->codigo)->assertSee($cobro->codigo)->assertDontSee($otro->codigo)->set('search', '')->set('devolucionFilter', 'con')->assertSee($cobro->codigo)->assertDontSee($otro->codigo);
+    Livewire::test(HistorialCobros::class)->set('search', $cobro->folio())->assertSee($cobro->folio())->assertDontSee($otro->folio())
+        ->set('search', $cobro->pedido->folio())->assertSee($cobro->folio())->assertDontSee($otro->folio());
+    Livewire::test(HistorialCobros::class)->set('search', $cobro->codigo)->assertSee($cobro->folio())->assertDontSee($otro->folio())->set('search', '')->set('devolucionFilter', 'con')->assertSee($cobro->folio())->assertDontSee($otro->folio());
     $actor = User::factory()->create();
     $actor->assignRole('cajero');
     $this->actingAs($actor);
-    Livewire::test(HistorialCobros::class)->assertDontSee($cobro->codigo)->assertDontSee($otro->codigo);
+    Livewire::test(HistorialCobros::class)->assertDontSee($cobro->folio())->assertDontSee($otro->folio());
     $actor->givePermissionTo('cajas.ver_todas');
-    Livewire::test(HistorialCobros::class)->assertSee($cobro->codigo);
+    Livewire::test(HistorialCobros::class)->assertSee($cobro->folio());
     $actor->update(['activo' => false]);
     $this->get(route('pos.cobros'))->assertRedirect(route('login'));
 });

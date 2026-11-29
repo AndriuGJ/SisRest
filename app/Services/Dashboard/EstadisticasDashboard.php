@@ -427,14 +427,14 @@ class EstadisticasDashboard
             ->orderByDesc('id')
             ->limit(5)
             ->get([
-                'codigo',
+                'id',
                 'cobrado_at',
                 'caja_nombre',
                 'cliente_nombre',
                 'total',
             ])
             ->map(fn (Cobro $cobro): array => [
-                'codigo' => $cobro->codigo,
+                'codigo' => $cobro->folio(),
                 'fecha' => $cobro->cobrado_at?->format('d/m/Y H:i') ?? '—',
                 'caja' => $cobro->caja_nombre ?: '—',
                 'cliente' => $cobro->cliente_nombre ?: 'Sin identificar',

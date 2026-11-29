@@ -158,7 +158,8 @@ class DocumentosImpresion extends Component
         $this->ancho = $plan['configuracion']['ancho_mm'];
         $this->nombreImpresora = $plan['configuracion']['nombre'];
         $this->logoVista = $plan['contenido']['logo'] ?? null;
-        $this->texto = app(TicketOperativo::class)->texto($plan['contenido'], $this->ancho, $copiaId > 0);
+        $contenido = app(ImpresionOperativa::class)->contenidoVisible($plan['contenido'], $plan['tipo'], $solicitud['id'], $plan['pedidoId']);
+        $this->texto = app(TicketOperativo::class)->texto($contenido, $this->ancho, $copiaId > 0);
         $this->trabajoVisto = null;
         $this->motivoCopia = $this->motivoRevisado = $this->clave = '';
         $this->puedeEnviar = true;

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CondicionPagoCompra;
 use App\Enums\EstadoCompra;
+use App\Support\Folio;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -47,6 +48,11 @@ class Compra extends Model
     use LogsActivity;
 
     protected $table = 'compras';
+
+    public function folio(): string
+    {
+        return Folio::mostrar(Folio::Compra, $this->id);
+    }
 
     protected $fillable = [
         'clave_registro', 'proveedor_nombre', 'proveedor_documento', 'documento_nombre', 'confirmada_por', 'anulada_por', 'anulada_at', 'motivo_anulacion',

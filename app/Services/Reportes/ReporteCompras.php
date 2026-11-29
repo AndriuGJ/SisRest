@@ -6,6 +6,7 @@ use App\Models\Compra;
 use App\Models\PagoCompra;
 use App\Models\Proveedor;
 use App\Models\User;
+use App\Support\Folio;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -167,6 +168,7 @@ class ReporteCompras
 
             $base->where(function ($q) use ($buscar) {
                 $q->where('compras.codigo', 'like', '%'.$buscar.'%')
+                    ->when(Folio::id(Folio::Compra, $buscar), fn ($q, int $id) => $q->orWhere('compras.id', $id))
                     ->orWhere('compras.proveedor_nombre', 'like', '%'.$buscar.'%')
                     ->orWhere('pr.nombre', 'like', '%'.$buscar.'%')
                     ->orWhere('compras.serie', 'like', '%'.$buscar.'%')

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstadoCobro;
+use App\Support\Folio;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -47,6 +48,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Cobro extends Model
 {
     protected $table = 'cobros';
+
+    public function folio(): string
+    {
+        return Folio::mostrar(Folio::Cobro, $this->id);
+    }
 
     protected $fillable = [
         'beneficio_motivo_nombre', 'beneficio_motivo_texto', 'beneficio_autorizado_nombre',
