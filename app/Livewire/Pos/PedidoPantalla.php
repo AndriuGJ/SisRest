@@ -31,7 +31,9 @@ use App\Support\Cantidad;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -104,7 +106,16 @@ class PedidoPantalla extends Component
     #[Locked]
     public string $notaClave = '';
 
-    public string $notaEdicion = '';
+    /** @var array<string, string> */
+    #[Locked]
+    public array $opcionesNota = [];
+
+    /** @var list<string> */
+    public array $notasSeleccionadas = [];
+
+    public bool $showNewNote = false;
+
+    public string $nuevaNota = '';
 
     public bool $showNote = false;
 
@@ -217,45 +228,69 @@ class PedidoPantalla extends Component
         $this->pedido();
         $fila = $this->paraVista($this->filas)[$clave] ?? null;
         abort_unless($fila !== null, 404);
-        $this->resetValidation('notaEdicion');
+        $this->resetValidation(['notaEdicion', 'nuevaNota', 'notasSeleccionadas']);
+        $this->reset('opcionesNota', 'notasSeleccionadas', 'nuevaNota', 'showNewNote');
         $this->notaClave = $clave;
-        $this->notaEdicion = $fila['nota'];
+
+        foreach (NotaPredeterminada::where('activo', true)->orderBy('texto')->pluck('texto') as $texto) {
+            $this->opcionesNota[$this->claveOpcionNota($texto)] = $texto;
+        }
+
+        $nota = trim($fila['nota']);
+        $textos = isset($this->opcionesNota[$this->claveOpcionNota($nota)]) ? [$nota] : explode(', ', $nota);
+        foreach ($textos as $texto) {
+            if (trim($texto) !== '') {
+                $opcion = $this->claveOpcionNota($texto);
+                $this->opcionesNota[$opcion] = $texto;
+                $this->notasSeleccionadas[] = $opcion;
+            }
+        }
+
         $this->showNote = true;
     }
 
-    public function agregarNotaPredeterminada(int $id): void
+    private function claveOpcionNota(string $texto): string
+    {
+        return 'nota-'.sha1($texto);
+    }
+
+    public function agregarNuevaNota(): void
     {
         Gate::forUser($this->actor())->authorize('pedidos.editar');
         $this->pedido();
         abort_unless($this->showNote && isset($this->filas[$this->notaClave]), 404);
-        $nota = NotaPredeterminada::where('activo', true)->findOrFail($id);
-        $actual = trim($this->notaEdicion);
 
-        if (in_array($nota->texto, array_map(trim(...), explode(', ', $actual)), true)) {
-            return;
+        $this->nuevaNota = trim($this->nuevaNota);
+        $this->validate(['nuevaNota' => ['required', 'string', 'max:500']]);
+        $opcion = $this->claveOpcionNota($this->nuevaNota);
+        $this->opcionesNota[$opcion] = $this->nuevaNota;
+        if (! in_array($opcion, $this->notasSeleccionadas, true)) {
+            $this->notasSeleccionadas[] = $opcion;
         }
 
-        $texto = $actual === '' ? $nota->texto : $actual.', '.$nota->texto;
-        if (mb_strlen($texto) > 500) {
-            $this->addError('notaEdicion', __('validation.max.string', [
-                'attribute' => __('validation.attributes.notaEdicion'),
-                'max' => 500,
-            ]));
-
-            return;
-        }
-
+        $this->reset('nuevaNota', 'showNewNote');
         $this->resetValidation('notaEdicion');
-        $this->notaEdicion = $texto;
     }
 
     public function guardarNota(): void
     {
         Gate::forUser($this->actor())->authorize('pedidos.editar');
         $this->pedido();
-        $this->validate(['notaEdicion' => ['nullable', 'string', 'max:500']]);
-        abort_unless(isset($this->filas[$this->notaClave]), 404);
-        $this->filas[$this->notaClave]['nota'] = trim($this->notaEdicion);
+        abort_unless($this->showNote && isset($this->filas[$this->notaClave]), 404);
+
+        if (trim($this->nuevaNota) !== '') {
+            $this->agregarNuevaNota();
+        }
+
+        $this->validate([
+            'notasSeleccionadas' => ['list'],
+            'notasSeleccionadas.*' => ['string', Rule::in(array_keys($this->opcionesNota))],
+        ]);
+
+        $nota = implode(', ', array_map(fn (string $opcion): string => $this->opcionesNota[$opcion], $this->notasSeleccionadas));
+        Validator::make(['notaEdicion' => $nota], ['notaEdicion' => ['string', 'max:500']])->validate();
+
+        $this->filas[$this->notaClave]['nota'] = $nota;
         $this->showNote = false;
     }
 
@@ -805,7 +840,8 @@ class PedidoPantalla extends Component
         }
 
         return view('livewire.pos.pedido-pantalla', ['motivosAnulacion' => MotivoAnulacion::where('activo', true)->orderBy('orden')->orderBy('nombre')->get(), 'pedido' => $pedido, 'productos' => $catalogo->paginate(18), 'seleccionados' => $seleccionados,
-            'notasPredeterminadas' => $this->showNote ? NotaPredeterminada::where('activo', true)->orderBy('texto')->get() : [],
+            'productoNota' => $seleccionados->get($filasVista[$this->notaClave]['productoId'] ?? null),
+            'cantidadNota' => $filasVista[$this->notaClave]['cantidad'] ?? null,
             'gruposPedido' => $grupos, 'filasVista' => $filasVista, 'categorias' => CategoriaProducto::where('activo', true)->orderBy('orden')->get(),  'total' => $total,
             'anulaciones' => AnulacionPedido::with('detalles')->where('pedido_id', $pedido->id)->latest('id')->limit(20)->get(),
             'beneficiosHistorial' => BeneficioPedido::where('pedido_id', $pedido->id)->latest('id')->limit(20)->get(),

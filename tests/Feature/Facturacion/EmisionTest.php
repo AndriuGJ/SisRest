@@ -9,6 +9,7 @@ use App\Livewire\Facturacion\ResumenesDiarios;
 use App\Livewire\Impresion\DocumentosImpresion;
 use App\Models\Caja;
 use App\Models\Cobro;
+use App\Models\Cliente;
 use App\Models\Comprobante;
 use App\Models\ComprobanteEnvio;
 use App\Models\ConfiguracionFacturacion;
@@ -22,6 +23,7 @@ use App\Models\Producto;
 use App\Models\ResumenDiario;
 use App\Models\ResumenDiarioDetalle;
 use App\Models\SerieComprobante;
+use App\Models\TipoDocumentoIdentidad;
 use App\Models\TurnoCaja;
 use App\Models\User;
 use App\Services\Cajas\GestionCajas;
@@ -286,12 +288,18 @@ test('protects fiscal screens downloads and private credentials from other users
     $this->get(route('comprobantes.ver', $c))->assertOk()->assertSee('BETA');
     $this->get(route('comprobantes.archivo', [$c, 'xml']))->assertOk();
     $this->get(route('comprobantes.archivo', [$c, 'pdf']))->assertOk()->assertHeader('content-type', 'application/pdf');
+    $compacto = $this->get(route('comprobantes.archivo', [$c, 'pdf-80mm']))
+        ->assertOk()->assertHeader('content-type', 'application/pdf')
+        ->assertDownload(XmlFiscal::nombre($c).'-80mm.pdf');
+    expect($compacto->getContent())->toStartWith('%PDF-')->toContain('/MediaBox [0.000 0.000 226.772');
+
     Livewire::test(ConfiguracionFiscal::class)->assertSet('facturacion.usuario_sol', '')->assertSet('facturacion.clave_sol', '')->assertSet('facturacion.clave_certificado', '');
     $user = User::factory()->create();
     $user->assignRole('cajero');
     $this->actingAs($user);
     $this->get(route('comprobantes.ver', $c))->assertForbidden();
     $this->get(route('comprobantes.archivo', [$c, 'xml']))->assertForbidden();
+    $this->get(route('comprobantes.archivo', [$c, 'pdf-80mm']))->assertForbidden();
     $this->get(route('configuracion.facturacion'))->assertForbidden();
     expect(ConfiguracionFacturacion::first()->toArray())->not->toHaveKeys(['clave_sol', 'clave_certificado', 'certificado_ruta', 'usuario_sol']);
 });
@@ -303,6 +311,40 @@ test('requires confirmation and revalidation before emitting from Livewire', fun
     expect(Comprobante::count())->toBe(0);
     $component->call('solicitarEmision')->call('emitir')->assertRedirect();
     expect(Comprobante::count())->toBe(1);
+});
+
+test('prepares a WhatsApp message with the registered fiscal recipient and lets the operator replace the phone', function () {
+    Cliente::create([
+        'tipo' => 'empresa',
+        'tipo_documento_identidad_id' => TipoDocumentoIdentidad::where('codigo', '6')->firstOrFail()->id,
+        'numero_documento' => '20131312955',
+        'nombre' => 'Cliente de prueba',
+        'telefono' => '987 654 321',
+    ]);
+    $comprobante = emitirFiscal($this->cobro, $this->actor, '01');
+    $numeroFiscal = XmlFiscal::numero($comprobante);
+
+    $componente = Livewire::test(ComprobantePantalla::class, ['comprobante' => $comprobante])
+        ->call('abrirWhatsapp')
+        ->assertSet('telefonoWhatsapp', '987 654 321')
+        ->call('prepararWhatsapp')
+        ->assertHasNoErrors()
+        ->assertSet('telefonoWhatsapp', '+51987654321')
+        ->assertSee('Abrir WhatsApp y descargar PDF');
+
+    expect(rawurldecode($componente->get('enlaceWhatsapp')))
+        ->toStartWith('https://wa.me/51987654321?text=')
+        ->toContain($numeroFiscal, 'Documento de prueba sin validez tributaria.');
+
+    $componente->call('cambiarTelefonoWhatsapp')
+        ->set('telefonoWhatsapp', '123')
+        ->call('prepararWhatsapp')
+        ->assertHasErrors('telefonoWhatsapp')
+        ->assertSet('enlaceWhatsapp', null)
+        ->set('telefonoWhatsapp', '+1 (202) 555-0123')
+        ->call('prepararWhatsapp')
+        ->assertHasNoErrors()
+        ->assertSet('telefonoWhatsapp', '+12025550123');
 });
 
 test('prints fiscal documents with their own permission history and QR through the shared print service', function () {

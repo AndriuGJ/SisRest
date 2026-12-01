@@ -163,7 +163,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:comprobantes.ver')->prefix('comprobantes')->name('comprobantes.')->group(function () {
         Route::get('/', Comprobantes::class)->name('index');
         Route::get('cobros/{cobro}/emitir', EmisionCobro::class)->middleware('permission:comprobantes.emitir')->name('emitir');
-        Route::get('{comprobante}/archivo/{archivo}', ArchivoComprobanteController::class)->whereIn('archivo', ['xml', 'pdf', 'cdr', 'resumen'])->name('archivo');
+        Route::get('{comprobante}/archivo/{archivo}', ArchivoComprobanteController::class)->whereIn('archivo', ['xml', 'pdf', 'pdf-80mm', 'cdr', 'resumen'])->name('archivo');
         Route::get('{comprobante}/impresion', DocumentosImpresion::class)->middleware('permission:impresion.tickets')->name('imprimir');
         Route::get('{comprobante}', ComprobantePantalla::class)->name('ver');
     });

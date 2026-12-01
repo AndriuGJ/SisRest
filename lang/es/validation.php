@@ -78,6 +78,8 @@ return [
         'motivoCopia' => 'motivo de reimpresión',
         'motivoAjuste' => 'motivo del ajuste',
         'notaEdicion' => 'indicaciones',
+        'nuevaNota' => 'nueva nota',
+        'notasSeleccionadas.*' => 'nota seleccionada',
         'texto' => 'texto de la nota',
         'claveActual' => 'clave actual',
         'claveNueva' => 'clave nueva',

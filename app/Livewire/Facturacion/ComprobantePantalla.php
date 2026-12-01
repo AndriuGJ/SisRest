@@ -3,6 +3,7 @@
 namespace App\Livewire\Facturacion;
 
 use App\Concerns\ConAlertas;
+use App\Models\Cliente;
 use App\Models\Comprobante;
 use App\Models\User;
 use App\Services\Facturacion\AccesoFacturacion;
@@ -32,6 +33,70 @@ class ComprobantePantalla extends Component
 
     #[Locked]
     public ?int $reprocesarEnvioId = null;
+
+    public bool $showWhatsapp = false;
+
+    public string $telefonoWhatsapp = '';
+
+    #[Locked]
+    public ?string $enlaceWhatsapp = null;
+
+    public function abrirWhatsapp(): void
+    {
+        $comprobante = $this->comprobante();
+        $receptor = $comprobante->receptor;
+        $telefono = (string) $receptor['tipo'] === '0'
+            ? $comprobante->cobro->cliente?->telefono
+            : Cliente::query()->where('numero_documento', $receptor['numero'])
+                ->whereHas('tipoDocumento', fn ($query) => $query->where('codigo', $receptor['tipo']))
+                ->value('telefono');
+
+        $this->resetValidation('telefonoWhatsapp');
+        $this->telefonoWhatsapp = (string) $telefono;
+        $this->enlaceWhatsapp = null;
+        $this->showWhatsapp = true;
+    }
+
+    public function prepararWhatsapp(): void
+    {
+        $comprobante = $this->comprobante();
+        $this->telefonoWhatsapp = trim($this->telefonoWhatsapp);
+        $this->validate([
+            'telefonoWhatsapp' => ['required', 'string', 'max:40', 'regex:/^(?:\+|00)?[0-9 ()-]+$/D'],
+        ], attributes: ['telefonoWhatsapp' => 'número de WhatsApp']);
+
+        $numero = preg_replace('/[ ()-]/', '', $this->telefonoWhatsapp);
+        if (str_starts_with($numero, '+')) {
+            $numero = substr($numero, 1);
+        } elseif (str_starts_with($numero, '00')) {
+            $numero = substr($numero, 2);
+        } elseif (preg_match('/^9[0-9]{8}$/D', $numero)) {
+            $numero = '51'.$numero;
+        } elseif (! preg_match('/^519[0-9]{8}$/D', $numero)) {
+            $this->addError('telefonoWhatsapp', 'Ingresa un celular peruano de 9 dígitos o un número internacional con + y código de país.');
+
+            return;
+        }
+
+        if (! preg_match('/^[1-9][0-9]{7,14}$/D', $numero)) {
+            $this->addError('telefonoWhatsapp', 'Ingresa un número internacional válido con código de país.');
+
+            return;
+        }
+
+        $mensaje = 'Hola, adjuntamos tu comprobante '.XmlFiscal::numero($comprobante).'. Gracias por tu compra.';
+        if (XmlFiscal::dato($comprobante, 'entorno') === 'beta') {
+            $mensaje .= ' Documento de prueba sin validez tributaria.';
+        }
+
+        $this->telefonoWhatsapp = '+'.$numero;
+        $this->enlaceWhatsapp = 'https://wa.me/'.$numero.'?text='.rawurlencode($mensaje);
+    }
+
+    public function cambiarTelefonoWhatsapp(): void
+    {
+        $this->enlaceWhatsapp = null;
+    }
 
     private function actor(): User
     {

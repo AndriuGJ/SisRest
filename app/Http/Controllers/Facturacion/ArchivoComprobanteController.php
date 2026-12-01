@@ -20,12 +20,24 @@ class ArchivoComprobanteController
         $actor = Auth::user();
         abort_unless($actor instanceof User, 403);
         AccesoFacturacion::cobro($actor, $comprobante->cobro()->firstOrFail());
-        if ($archivo === 'pdf') {
+        if (in_array($archivo, ['pdf', 'pdf-80mm'], true)) {
             File::ensureDirectoryExists((string) config('dompdf.options.font_cache', storage_path('fonts')));
             $representacion = app(RepresentacionFiscal::class);
 
-            return Pdf::loadView('facturacion.comprobante', ['c' => $comprobante->load('detalles'), 'contenido' => $representacion->contenido($comprobante), 'qr' => $representacion->qrImagen($comprobante)])
-                ->setOption('isRemoteEnabled', false)->setPaper('a4')->stream(XmlFiscal::nombre($comprobante).'.pdf')->header('Cache-Control', 'private, no-store');
+            $compacto = $archivo === 'pdf-80mm';
+            $pdf = Pdf::loadView('facturacion.comprobante', [
+                'c' => $comprobante->load('detalles'),
+                'contenido' => $representacion->contenido($comprobante),
+                'qr' => $representacion->qrImagen($comprobante),
+                'compacto' => $compacto,
+            ])->setOption('isRemoteEnabled', false);
+
+            $nombre = XmlFiscal::nombre($comprobante);
+            $respuesta = $compacto
+                ? $pdf->setPaper([0, 0, 80 * 72 / 25.4, 210 * 72 / 25.4])->download($nombre.'-80mm.pdf')
+                : $pdf->setPaper('a4')->stream($nombre.'.pdf');
+
+            return $respuesta->header('Cache-Control', 'private, no-store');
         }
         $ruta = match ($archivo) {
             'xml' => $comprobante->xml_ruta, 'cdr' => $comprobante->cdr_ruta, 'resumen' => $comprobante->envios()->latest('id')->first()?->xml_ruta, default => abort(404)

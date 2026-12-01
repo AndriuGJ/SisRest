@@ -43,25 +43,58 @@
     </section>
     @include('livewire.pos.historial-productos')
     <livewire:pos.acciones-producto :pedido-id="$pedido->id" :key="'acciones-pedido-'.$pedido->id" />
-    <flux:modal wire:model="showNote" class="w-full md:max-w-md">
-        <form wire:submit="guardarNota" class="space-y-4">
-            <flux:heading size="lg">Nota del producto</flux:heading>
-            @if (count($notasPredeterminadas))
-                <div class="flex flex-wrap gap-2" role="group" aria-label="Notas predeterminadas">
-                    @foreach ($notasPredeterminadas as $nota)
-                        <flux:button wire:key="pos-nota-{{ $nota->id }}" type="button" size="sm"
-                            wire:click="agregarNotaPredeterminada({{ $nota->id }})">
-                            {{ $nota->texto }}
-                        </flux:button>
-                    @endforeach
+    <flux:modal wire:model="showNote" :closable="false" class="w-[calc(100%-2rem)] max-w-lg rounded-lg! p-0!">
+        <form wire:submit="guardarNota">
+            <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-zinc-700">
+                <div class="flex min-w-0 items-center gap-2">
+                    <flux:heading class="min-w-0 wrap-break-word text-sm! font-medium! uppercase text-slate-700! dark:text-slate-100!">
+                        {{ $productoNota?->nombre ?? 'Notas del producto' }}
+                    </flux:heading>
+                    @if ($cantidadNota !== null)
+                        <span class="shrink-0 rounded-md bg-amber-400 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-950"
+                            aria-label="Cantidad: {{ $cantidadNota }}">{{ $cantidadNota }}</span>
+                    @endif
                 </div>
-            @endif
-            <flux:textarea wire:model="notaEdicion" label="Indicaciones" maxlength="500" rows="3"
-                placeholder="Sin cebolla, poco picante…" />
-            <div class="flex justify-end gap-2">
-                <flux:button type="button" wire:click="$set('showNote', false)">Cancelar</flux:button>
-                <flux:button variant="primary" type="submit">Guardar nota</flux:button>
+                <flux:modal.close>
+                    <flux:button type="button" variant="ghost" size="sm" icon="x-mark"
+                        aria-label="Cerrar notas" class="text-slate-500! dark:text-slate-300!" />
+                </flux:modal.close>
+            </header>
+
+            <div class="space-y-6 px-4 py-7">
+                @if ($opcionesNota !== [])
+                    <div class="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2" role="group" aria-label="Notas del producto">
+                        @foreach ($opcionesNota as $opcion => $texto)
+                            <flux:checkbox wire:key="pos-{{ $opcion }}" wire:model="notasSeleccionadas"
+                                value="{{ $opcion }}" :label="$texto"
+                                class="[--color-accent:var(--color-lime-600)] [--color-accent-foreground:white] dark:[--color-accent:var(--color-lime-500)] [&_[data-flux-checkbox-indicator]]:rounded-xs [&:not([data-checked])_[data-flux-checkbox-indicator]]:border-slate-500" />
+                        @endforeach
+                    </div>
+                @endif
+
+                @if ($showNewNote)
+                    <div class="space-y-2">
+                        <flux:textarea wire:model="nuevaNota" label="Nueva nota" maxlength="500" rows="2"
+                            placeholder="Escribe la indicación para este producto" />
+                        <flux:button type="button" size="sm" icon="plus" wire:click="agregarNuevaNota">
+                            Agregar nota
+                        </flux:button>
+                    </div>
+                @else
+                    <p class="text-sm text-slate-600 dark:text-slate-300">
+                        Si la indicación no aparece en la lista, agrega una
+                        <button type="button" wire:click="$set('showNewNote', true)"
+                            class="rounded-sm px-1 text-xs font-semibold uppercase tracking-wide text-rose-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-rose-300">Nueva nota</button>
+                    </p>
+                @endif
+
+                @error('notaEdicion')<p role="alert" class="text-sm text-red-600 dark:text-red-400">{{ $message }}</p>@enderror
+                @error('notasSeleccionadas.*')<p role="alert" class="text-sm text-red-600 dark:text-red-400">{{ $message }}</p>@enderror
             </div>
+
+            <footer class="flex justify-end border-t border-slate-200 px-4 py-4 dark:border-zinc-700">
+                <flux:button type="submit" variant="primary" color="green">Aceptar</flux:button>
+            </footer>
         </form>
     </flux:modal>
     @can('pedidos.anular_enviados')<flux:modal wire:model="showCancelOrder" class="w-full md:max-w-lg"><form wire:submit="reviewCancelOrder" class="space-y-4"><flux:heading size="lg">Anular pedido completo</flux:heading><p class="text-sm text-zinc-500">Se anularán productos y borradores y se liberará la mesa. No admite cobros o entregas previas.</p>@if($errors->any())<p role="alert" class="text-sm text-red-700">{{ $errors->first() }}</p>@endif<x-pos.motivos-anulacion :motivos="$motivosAnulacion" :seleccionado="$motivoAnulacionId" /><div class="flex justify-end gap-2"><flux:button type="button" wire:click="cancelarConfirmacionAnulacion">Cancelar</flux:button><flux:button variant="danger" type="submit" wire:loading.attr="disabled">Revisar anulación</flux:button></div></form></flux:modal>@endcan

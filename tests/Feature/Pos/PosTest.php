@@ -69,26 +69,40 @@ test('POS requires consultation and action permissions while photos work for aut
     $this->get(route('productos.index'))->assertForbidden();
 });
 
-test('POS adds active preset notes to custom text and saves the combined product note', function () {
+test('POS checks and unchecks preset notes and adds custom notes to the current product', function () {
     $pedido = abrirPedidoPos($this->actor, $this->turno, $this->mesa);
-    $picante = NotaPredeterminada::where('texto', 'Picante')->firstOrFail();
     $inactiva = NotaPredeterminada::factory()->create(['texto' => 'Nota desactivada de prueba', 'activo' => false]);
-
     $componente = Livewire::test(PedidoPantalla::class, ['pedido' => $pedido])->call('addProduct', $this->producto->id);
     $clave = array_key_first($componente->get('filas'));
+
     $componente->call('editarNota', $clave)
         ->assertSee('Picante')
         ->assertSee('Término medio')
-        ->assertDontSee($inactiva->texto)
-        ->set('notaEdicion', 'Sin cebolla')
-        ->call('agregarNotaPredeterminada', $picante->id)
-        ->call('agregarNotaPredeterminada', $picante->id)
-        ->assertSet('notaEdicion', 'Sin cebolla, Picante')
+        ->assertSee('Nueva nota')
+        ->assertDontSee($inactiva->texto);
+    $opciones = $componente->get('opcionesNota');
+    $picante = array_search('Picante', $opciones, true);
+    $tibia = array_search('Tibia', $opciones, true);
+
+    $componente->set('notasSeleccionadas', [$picante, $tibia])
+        ->set('notasSeleccionadas', [$picante])
+        ->set('showNewNote', true)
+        ->call('agregarNuevaNota')
+        ->assertHasErrors('nuevaNota')
+        ->set('nuevaNota', 'Sin cebolla')
+        ->call('agregarNuevaNota')
+        ->assertSee('Sin cebolla')
+        ->assertSet('showNewNote', false)
         ->call('guardarNota')
         ->call('save')
         ->assertHasNoErrors();
 
-    expect($pedido->detalles()->firstOrFail()->nota)->toBe('Sin cebolla, Picante');
+    expect($pedido->detalles()->firstOrFail()->nota)->toBe('Picante, Sin cebolla');
+    expect(NotaPredeterminada::where('texto', 'Sin cebolla')->exists())->toBeFalse();
+
+    $componente->call('editarNota', array_key_first($componente->get('filas')));
+    $opciones = $componente->get('opcionesNota');
+    $componente->assertSet('notasSeleccionadas', [$picante, array_search('Sin cebolla', $opciones, true)]);
 });
 
 test('opening a table requires a live box occupies it once and records origin and responsible snapshots', function () {
