@@ -129,6 +129,9 @@ class XmlFiscal
 
             return $xml;
         }
+
+        //Aquí se genera el XML firmado, dentro de tu servidor
+
         $see = new See;
         $see->setBuilderOptions(['autoescape' => 'html']);
         $see->setCertificate($pem);

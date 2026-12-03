@@ -73,36 +73,13 @@ class GestionCompras
             $detalles = [];
             $subtotal = $descuento = $impuestos = $total = '0.00';
             foreach ($filas as $claveFila => $fila) {
-                $articulo = Articulo::with(['unidadMedida', 'presentaciones'])->findOrFail($fila['articuloId']);
-                $this->articuloComprable($articulo);
-                $presentacion = $fila['presentacionId'] !== '' ? $articulo->presentaciones->firstWhere('id', (int) $fila['presentacionId']) : null;
-                if ($fila['presentacionId'] !== '' && (! $presentacion || ! $presentacion->activo)) {
-                    throw ValidationException::withMessages(['filas.'.$claveFila.'.presentacionId' => 'La presentación debe estar activa y pertenecer a este artículo.']);
-                }
-                $factor = $fila['presentacionId'] === '' ? '1.0000' : $presentacion->factor_conversion;
-                $cantidad = CalculoProduccion::cantidad($fila['cantidad'], 'filas.'.$claveFila.'.cantidad');
-                $baseExacta = bcmul($cantidad, $factor, 8);
-                $base = CalculoProduccion::cantidad(bcadd($baseExacta, '0', 4), 'filas.'.$claveFila.'.cantidad');
-                if (bccomp($base, $baseExacta, 8) !== 0) {
-                    throw ValidationException::withMessages(['filas.'.$claveFila.'.cantidad' => 'La conversión debe poder expresarse con hasta cuatro decimales en la unidad base.']);
-                }
-                $costo = ImportesCompra::importe($fila['costo'], 'filas.'.$claveFila.'.costo', 6, true);
-                $bruto = ImportesCompra::redondear(bcmul($cantidad, $costo, 10));
-                $rebaja = ImportesCompra::importe($fila['descuento'], 'filas.'.$claveFila.'.descuento');
-                $neto = bcsub($bruto, $rebaja, 2);
-                $tributo = ImportesCompra::importe($fila['impuestos'], 'filas.'.$claveFila.'.impuestos');
-                if (bccomp($neto, '0', 2) <= 0 || bccomp($tributo, $neto, 2) > 0) {
-                    throw ValidationException::withMessages(['filas.'.$claveFila.'.descuento' => 'El total debe ser positivo y el impuesto incluido no puede superar ese total.']);
-                }
-                $subtotal = ImportesCompra::redondear(bcadd($subtotal, bcsub($bruto, $tributo, 2), 2));
-                $descuento = ImportesCompra::redondear(bcadd($descuento, $rebaja, 2));
-                $impuestos = ImportesCompra::redondear(bcadd($impuestos, $tributo, 2));
-                $total = ImportesCompra::redondear(bcadd($total, $neto, 2));
-                $detalles[] = ['articulo_id' => $articulo->id, 'presentacion_articulo_id' => $presentacion?->id,
-                    'descripcion' => $articulo->nombre, 'unidad_codigo' => $articulo->unidadMedida->codigo,
-                    'presentacion_nombre' => $fila['presentacionId'] === '' ? $articulo->unidadMedida->nombre : $presentacion->nombre,
-                    'cantidad' => $cantidad, 'factor_conversion' => $factor, 'cantidad_base' => $base, 'costo_unitario' => $costo,
-                    'descuento' => $rebaja, 'impuestos' => $tributo, 'total' => $neto];
+                $detalle = $this->calcularFila($fila, 'filas.'.$claveFila);
+                $bruto = bcadd($detalle['total'], $detalle['descuento'], 2);
+                $subtotal = ImportesCompra::redondear(bcadd($subtotal, bcsub($bruto, $detalle['impuestos'], 2), 2));
+                $descuento = ImportesCompra::redondear(bcadd($descuento, $detalle['descuento'], 2));
+                $impuestos = ImportesCompra::redondear(bcadd($impuestos, $detalle['impuestos'], 2));
+                $total = ImportesCompra::redondear(bcadd($total, $detalle['total'], 2));
+                $detalles[] = $detalle;
             }
             $proveedor = Proveedor::with('tipoDocumento')->findOrFail($datos['proveedorId']);
             if (! $id) {
@@ -120,6 +97,38 @@ class GestionCompras
 
             return $compra;
         });
+    }
+
+    /** @param array{articuloId:string,presentacionId:string,cantidad:string,costo:string,descuento:string,impuestos:string} $fila */
+    public function calcularFila(array $fila, string $campo): array
+    {
+        $articulo = Articulo::with(['unidadMedida', 'presentaciones'])->findOrFail($fila['articuloId']);
+        $this->articuloComprable($articulo);
+        $presentacion = $fila['presentacionId'] !== '' ? $articulo->presentaciones->firstWhere('id', (int) $fila['presentacionId']) : null;
+        if ($fila['presentacionId'] !== '' && (! $presentacion || ! $presentacion->activo)) {
+            throw ValidationException::withMessages([$campo.'.presentacionId' => 'La presentación debe estar activa y pertenecer a este artículo.']);
+        }
+        $factor = $fila['presentacionId'] === '' ? '1.0000' : $presentacion->factor_conversion;
+        $cantidad = CalculoProduccion::cantidad($fila['cantidad'], $campo.'.cantidad');
+        $baseExacta = bcmul($cantidad, $factor, 8);
+        $base = CalculoProduccion::cantidad(bcadd($baseExacta, '0', 4), $campo.'.cantidad');
+        if (bccomp($base, $baseExacta, 8) !== 0) {
+            throw ValidationException::withMessages([$campo.'.cantidad' => 'La conversión debe poder expresarse con hasta cuatro decimales en la unidad base.']);
+        }
+        $costo = ImportesCompra::importe($fila['costo'], $campo.'.costo', 6, true);
+        $bruto = ImportesCompra::redondear(bcmul($cantidad, $costo, 10));
+        $rebaja = ImportesCompra::importe($fila['descuento'], $campo.'.descuento');
+        $neto = bcsub($bruto, $rebaja, 2);
+        $tributo = ImportesCompra::importe($fila['impuestos'], $campo.'.impuestos');
+        if (bccomp($neto, '0', 2) <= 0 || bccomp($tributo, $neto, 2) > 0) {
+            throw ValidationException::withMessages([$campo.'.descuento' => 'El total debe ser positivo y el impuesto incluido no puede superar ese total.']);
+        }
+
+        return ['articulo_id' => $articulo->id, 'presentacion_articulo_id' => $presentacion?->id,
+            'descripcion' => $articulo->nombre, 'unidad_codigo' => $articulo->unidadMedida->codigo,
+            'presentacion_nombre' => $fila['presentacionId'] === '' ? $articulo->unidadMedida->nombre : $presentacion->nombre,
+            'cantidad' => $cantidad, 'factor_conversion' => $factor, 'cantidad_base' => $base, 'costo_unitario' => $costo,
+            'descuento' => $rebaja, 'impuestos' => $tributo, 'total' => $neto];
     }
 
     /** @param array{origen:string,medioId:string,turnoId:string,referencia:string,observaciones:string,monto:string} $pago */

@@ -5,6 +5,7 @@ namespace App\Livewire\Reportes;
 use App\Exports\VentasCobrosExport;
 use App\Models\User;
 use App\Services\Configuracion\IdentidadVisual;
+use App\Services\Reportes\ExportadorReportes;
 use App\Services\Reportes\ReporteVentas;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -15,8 +16,6 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use App\Services\Reportes\ExportadorReportes;
-
 
 #[Layout('layouts.app')]
 #[Title('Ventas y cobros')]
@@ -149,6 +148,8 @@ class VentasCobros extends Component
             return null;
         }
 
+        $reporte->cargarMediosPago($operaciones);
+
         // Calcular los totales de las operaciones exportadas.
         $cobrado = '0.00';
         $devuelto = '0.00';
@@ -258,6 +259,8 @@ class VentasCobros extends Component
             return null;
         }
 
+        $reporte->cargarMediosPago($operaciones);
+
         $modalidades = $this->modalidades();
 
         $tipos = [
@@ -338,6 +341,7 @@ class VentasCobros extends Component
                 ->orderBy('tipo')
                 ->orderByDesc('operacion_id')
                 ->paginate(10);
+            $reporte->cargarMediosPago($operaciones->getCollection());
 
         } catch (ValidationException $error) {
             $errorFiltros = $error->validator->errors()->first();

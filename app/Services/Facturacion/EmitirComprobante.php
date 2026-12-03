@@ -65,6 +65,9 @@ class EmitirComprobante
             $pem = app(CertificadoFiscal::class)->cargar($config);
             $tasa = $config->tasa_impuesto;
             ReglasFiscales::exigir($tasa !== null, 'Configura la tasa tributaria.');
+
+            //CALCULO TRIBUTARIO
+
             $calculo = app(CalculoTributario::class)->calcular($cobro, $tasa, $afectaciones);
             $letras = (new NumberFormatter('es_PE', NumberFormatter::SPELLOUT))->format((int) explode('.', $cobro->total)[0]);
             ReglasFiscales::exigir(is_string($letras), 'No se pudo expresar el importe en letras.');
@@ -85,6 +88,9 @@ class EmitirComprobante
             foreach ($calculo['lineas'] as $linea) {
                 $c->detalles()->create($linea);
             }
+
+            //FIRMA EL XML
+            
             $xmlService = app(XmlFiscal::class);
             $xml = $xmlService->firmar($xmlService->factura($c), $pem);
             // UUID path: retries never overwrite an already committed document.

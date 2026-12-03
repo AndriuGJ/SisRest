@@ -8,6 +8,9 @@
                 {{ $turno->abierta_at->format('d/m/Y H:i') }}</flux:text>
         </div>
         <div class="flex flex-wrap gap-2">
+            <flux:button variant="filled" color="blue" icon="arrow-left" href="{{ route('cajas.index') }}" wire:navigate>
+                Volver a cajas
+            </flux:button>
             <flux:button variant="ghost" icon="arrow-path" wire:click="$refresh" aria-label="Actualizar turno" />
             @if ($turno->estado->value === 'abierta')
                 @can('cajas.registrar_ingreso')

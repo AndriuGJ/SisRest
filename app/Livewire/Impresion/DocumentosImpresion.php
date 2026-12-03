@@ -105,8 +105,12 @@ class DocumentosImpresion extends Component
         return $actual;
     }
 
+    #[Locked]
+    public bool $desdeVentas = false;
+
     public function mount(?Pedido $pedido = null, ?Cobro $cobro = null, ?Comprobante $comprobante = null): void
     {
+        $this->desdeVentas = request()->routeIs('ventas.imprimir-cobro');
         if ($comprobante !== null && $comprobante->exists) {
             $this->comprobanteId = $comprobante->id;
             $cobro = $comprobante->cobro()->firstOrFail();

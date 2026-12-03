@@ -134,6 +134,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('permission:pos.ver')->prefix('ventas')->name('ventas.')->group(function () {
         Route::get('cobros', HistorialCobros::class)->middleware('permission:cobros.crear|devoluciones.crear')->name('cobros');
+        Route::get('cobros/{cobro}/impresion', DocumentosImpresion::class)->middleware('permission:impresion.tickets')->name('imprimir-cobro');
+        Route::get('cobros/{cobro}/devolver', DevolucionFormulario::class)->middleware('permission:devoluciones.crear')->name('devolver');
+        Route::get('devoluciones/{devolucion}', DevolucionPantalla::class)->middleware('permission:devoluciones.crear')->name('devolucion');
         Route::get('cobros/{cobro}', CobroDetallePantalla::class)->middleware('permission:cobros.crear')->name('cobro');
     });
 

@@ -217,6 +217,17 @@ class CobroFormulario extends Component
         $this->pagoMixto = true;
     }
 
+    public function limpiarMontosMixtos(): void
+    {
+        $this->pedido();
+        abort_unless($this->pagoMixto, 422);
+
+        foreach ($this->pagosParaVista($this->pagos) as $clave => $fila) {
+            $fila['monto'] = $fila['entregado'] = $fila['referencia'] = '';
+            $this->pagos[$clave] = $fila;
+        }
+    }
+
     public function limpiarPago(string $clave): void
     {
         $this->pedido();
@@ -258,7 +269,7 @@ class CobroFormulario extends Component
         $pedido = $this->pedido();
         MedioPago::where('activo', true)->findOrFail($id);
         if ($this->pagoMixto || count($this->pagos) > 1) {
-            $this->notificar('Elige los medios en cada fila del pago mixto.', 'info');
+            $this->notificar('Ingresa los importes en las tarjetas de pago mixto.', 'info');
 
             return;
         }
@@ -545,7 +556,7 @@ class CobroFormulario extends Component
 
         $tiposVenta['interno'] = 'Nota de venta';
 
-        return view('livewire.cobros.formulario', $resumen + ['pedido' => $pedido,'tiposVenta' => $tiposVenta,
+        return view('livewire.cobros.formulario', $resumen + ['pedido' => $pedido, 'tiposVenta' => $tiposVenta,
             'series' => SerieComprobante::with('tipoComprobante')->where('activo', true)->where('entorno', $config?->entorno->value)->whereHas('tipoComprobante', fn ($q) => $q->where('activo', true)->where('disponible_venta', true)->where('codigo', $this->documento))->orderBy('serie')->get(),
             'opcionesFiscales' => ReglasFiscales::AFECTACIONES,
             'tiposCliente' => TipoDocumentoIdentidad::where('activo', true)->whereIn('codigo', ['1', '6'])->get(),

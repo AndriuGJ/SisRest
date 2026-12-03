@@ -64,8 +64,12 @@ class DevolucionPantalla extends Component
         return $devolucion;
     }
 
+    #[Locked]
+    public bool $desdeVentas = false;
+
     public function mount(Devolucion $devolucion): void
     {
+        $this->desdeVentas = request()->routeIs('ventas.devolucion');
         $this->devolucionId = $devolucion->id;
         $this->devolucion();
     }

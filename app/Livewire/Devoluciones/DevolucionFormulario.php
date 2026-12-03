@@ -85,8 +85,12 @@ class DevolucionFormulario extends Component
         return $cobro;
     }
 
+    #[Locked]
+    public bool $desdeVentas = false;
+
     public function mount(Cobro $cobro): void
     {
+        $this->desdeVentas = request()->routeIs('ventas.devolver');
         $this->cobroId = $cobro->id;
         $this->cobro();
         $this->turnoId = (string) (AccesoCajas::consulta($this->actor())->where('estado', 'abierta')->whereHas('caja', fn ($q) => $q->where('activo', true))->orderBy('id')->value('id') ?? '');
@@ -147,7 +151,7 @@ class DevolucionFormulario extends Component
             return;
         }
         Alertas::flash('Devolución registrada. Revisa por separado el destino de los productos.');
-        $this->redirectRoute('pos.devolucion', $devolucion, navigate: true);
+        $this->redirectRoute($this->desdeVentas ? 'ventas.devolucion' : 'pos.devolucion', $devolucion, navigate: true);
     }
 
     private function cantidadVista(mixed $valor): string

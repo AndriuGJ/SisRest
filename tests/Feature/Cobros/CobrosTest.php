@@ -480,6 +480,15 @@ test('preloaded mixed checkout records only used methods and accepts empty and z
     $plin = MedioPago::where('codigo', 'plin')->firstOrFail();
     $pantalla = Livewire::test(CobroFormulario::class, ['pedido' => $pedido])->call('mixedPayment');
     expect(count($pantalla->get('pagos')))->toBe(MedioPago::where('activo', true)->count());
+    $pantalla->assertSee('Medios de pago mixto')->assertSee('Limpiar montos')->assertDontSee('Seleccionar medio')
+        ->set('pagos.m-'.$cash->id.'.monto', '20')
+        ->set('pagos.m-'.$cash->id.'.entregado', '50')
+        ->set('pagos.m-'.$yape->id.'.monto', '6')
+        ->set('pagos.m-'.$yape->id.'.referencia', 'OP-ANTERIOR')
+        ->call('limpiarMontosMixtos')
+        ->assertSet('pagos.m-'.$cash->id.'.monto', '')
+        ->assertSet('pagos.m-'.$cash->id.'.entregado', '')
+        ->assertSet('pagos.m-'.$yape->id.'.referencia', '');
     $pantalla->set('pagos.m-'.$cash->id.'.monto', '20')
         ->set('pagos.m-'.$yape->id.'.monto', '6')->set('pagos.m-'.$yape->id.'.referencia', 'OP-MIXTO')
         ->set('pagos.m-'.$plin->id.'.monto', '0')->call('review')->assertHasNoErrors()->assertSet('showChargeReview', true)
@@ -487,4 +496,11 @@ test('preloaded mixed checkout records only used methods and accepts empty and z
     expect(Cobro::firstOrFail()->total)->toBe('26.00')->and(Pago::count())->toBe(2)
         ->and(MovimientoCaja::firstOrFail()->monto)->toBe('20.00')
         ->and($this->chaufa->articulo->fresh()->stock_actual)->toBe('20.0000');
+
+    Livewire::test(VentasCobros::class)
+        ->assertSee('Medios de pago')
+        ->assertSee('Mixto')
+        ->assertSee('Efectivo · S/ 20.00')
+        ->assertSee('Yape · S/ 6.00')
+        ->assertDontSee('Plin · S/');
 });

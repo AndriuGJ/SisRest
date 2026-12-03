@@ -218,10 +218,11 @@ class TurnoDetalle extends Component
 
         $movimientos = $query->paginate(15, pageName: 'movimientosPage');
         $movimientos->getCollection()
-            ->whereIn('origen_type', [Pago::class, PagoCompra::class])
+            ->whereIn('origen_type', [Pago::class, PagoCompra::class, DevolucionPago::class])
             ->load(['origen' => fn (MorphTo $origen) => $origen->morphWith([
                 Pago::class => ['cobro'],
                 PagoCompra::class => ['compra'],
+                DevolucionPago::class => ['devolucion'],
             ])]);
 
         return view('livewire.cajas.turno-detalle', ['turno' => $turno, 'resumen' => $resumen, 'cierre' => $cierre,

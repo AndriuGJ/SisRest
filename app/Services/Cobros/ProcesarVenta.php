@@ -55,7 +55,11 @@ class ProcesarVenta
         AccesoFacturacion::usuario($actor, 'comprobantes.emitir');
         $empresa = Empresa::firstOrFail();
         $config = ConfiguracionFacturacion::firstOrFail();
+
+        //EMITIR COMPROBANTES
+
         EmitirComprobante::configurada($empresa, $config, CarbonImmutable::now('America/Lima'));
+
         app(CertificadoFiscal::class)->cargar($config);
         Validator::make(['serieId' => $serieId], ['serieId' => ['required', 'integer', 'exists:series_comprobante,id']])->validate();
         $serie = SerieComprobante::with('tipoComprobante')->findOrFail($serieId);
@@ -187,9 +191,11 @@ class ProcesarVenta
                 $comprobante = $proceso->comprobante_id
                     ? Comprobante::findOrFail($proceso->comprobante_id)
                     : Comprobante::where('clave_idempotencia', $proceso->clave_emision)->first();
+
                 $comprobante ??= app(EmitirComprobante::class)->emitir($actor, $cobro->id, $proceso->clave_emision, ['serieId' => $fiscal['serieId'], ...$fiscal['receptor']], $afectaciones, $fiscal['version']);
                 ReglasFiscales::exigir($comprobante->cobro_id === $cobro->id && $comprobante->serie->tipoComprobante->codigo === $proceso->documento, 'El comprobante existente no corresponde al documento elegido. Revisa la emisión antes de imprimir.');
                 $proceso->update(['comprobante_id' => $comprobante->id]);
+
             }
             $solicitud = ['tipo' => $proceso->documento === 'interno' ? 'ticket' : 'comprobante', 'id' => $proceso->comprobante_id ?? $cobro->id, 'caja' => $proceso->caja_id, 'area' => 0];
             $impresion = app(ImpresionOperativa::class);

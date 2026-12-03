@@ -3,6 +3,7 @@
 use App\Livewire\Cobros\HistorialCobros;
 use App\Livewire\Devoluciones\DevolucionFormulario;
 use App\Livewire\Devoluciones\DevolucionPantalla;
+use App\Livewire\Reportes\VentasCobros;
 use App\Models\Caja;
 use App\Models\Cobro;
 use App\Models\Devolucion;
@@ -429,7 +430,7 @@ test('Livewire physical resolution uses locked reviewed data and exposes no stoc
 test('refund receipt links and product actions are scoped to both cash boxes', function () {
     $cobro = fichaDev($this->actor, $this->turno, $this->gaseosa);
     $dev = reintegroDev($this->actor, $cobro, $this->turno);
-    $this->get(route('pos.cobro', $cobro))->assertOk()->assertSee('Devolver productos / pago')->assertSee($dev->codigo);
+    $this->get(route('pos.cobro', $cobro))->assertOk()->assertSee('Devolver productos / pago')->assertSee($dev->folio())->assertDontSee($dev->codigo);
     $this->get(route('pos.devolver', $cobro))->assertOk();
     $this->get(route('pos.devolucion', $dev))->assertOk()->assertSee('Resolver producto');
     $actor = User::factory()->create();
@@ -456,4 +457,35 @@ test('searchable receipt history includes closed attentions and respects current
     Livewire::test(HistorialCobros::class)->assertSee($cobro->folio());
     $actor->update(['activo' => false]);
     $this->get(route('pos.cobros'))->assertRedirect(route('login'));
+});
+
+test('sales charge keeps its return links within sales through printing and refunds', function () {
+    $cobro = fichaDev($this->actor, $this->turno, $this->gaseosa);
+    $detalleVentas = route('ventas.cobro', $cobro);
+    $impresionVentas = route('ventas.imprimir-cobro', $cobro);
+    $devolucionVentas = route('ventas.devolver', $cobro);
+
+    $this->get($detalleVentas)->assertOk()
+        ->assertSee($impresionVentas)->assertSee($devolucionVentas);
+    $this->get($impresionVentas)->assertOk()->assertSee('Volver al cobro')->assertSee($detalleVentas);
+    $this->get($devolucionVentas)->assertOk()->assertSee('Volver al cobro')->assertSee($detalleVentas);
+    $this->get(route('pos.imprimir-cobro', $cobro))->assertOk()->assertSee(route('pos.cobro', $cobro));
+
+    $devolucion = reintegroDev($this->actor, $cobro, $this->turno);
+    $detalleDevolucion = route('ventas.devolucion', $devolucion);
+
+    $folio = 'DEV-'.str_pad((string) $devolucion->id, 8, '0', STR_PAD_LEFT);
+    Livewire::test(VentasCobros::class)->set('search', $folio)
+        ->assertSee($folio)->assertDontSee($devolucion->codigo)
+        ->assertSee('Efectivo · −S/ 6.00')
+        ->set('search', $devolucion->codigo)->assertSee($folio);
+    $this->get(route('cajas.turno', $this->turno))->assertOk()->assertSee('Devolución '.$folio);
+
+    $this->get($detalleVentas)->assertOk()->assertSee($detalleDevolucion);
+    $this->get($devolucionVentas)->assertOk()->assertSee($detalleDevolucion);
+    $this->get($detalleDevolucion)->assertOk()->assertSee($folio)->assertDontSee($devolucion->codigo)
+        ->assertSee($detalleVentas)->assertSee(route('ventas.cobros'))
+        ->assertDontSee('pos-palette');
+    $this->get(route('pos.devolucion', $devolucion))->assertOk()
+        ->assertSee(route('pos.cobros'))->assertSee('pos-palette');
 });

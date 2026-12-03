@@ -10,6 +10,8 @@ final class Folio
 
     public const string Cobro = 'COB';
 
+    public const string Devolucion = 'DEV';
+
     public const string Preparacion = 'PREP';
 
     public static function mostrar(string $prefijo, int $id): string

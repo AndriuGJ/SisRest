@@ -7,11 +7,14 @@ use App\Enums\EstadoDevolucion;
 use App\Models\Caja;
 use App\Models\Cobro;
 use App\Models\Devolucion;
+use App\Models\DevolucionPago;
+use App\Models\Pago;
 use App\Models\User;
 use App\Services\Cajas\AccesoCajas;
 use App\Support\Folio;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -237,6 +240,8 @@ public function consulta(User $actor, array $filtros): Builder
                 ->orWhere('pedido', 'like', '%'.$buscar.'%')
                 ->orWhere('cliente', 'like', '%'.$buscar.'%')
                 ->when(Folio::id(Folio::Cobro, $buscar), fn (Builder $q, int $id) => $q->orWhere('cobro_id', $id))
+                ->when(Folio::id(Folio::Devolucion, $buscar), fn (Builder $q, int $id) => $q
+                    ->orWhere(fn (Builder $operacion) => $operacion->where('tipo', 'devolucion')->where('operacion_id', $id)))
                 ->when(Folio::id(Folio::Pedido, $buscar), fn (Builder $q, int $id) => $q->orWhere('pedido_id', $id));
         });
     }
@@ -244,6 +249,34 @@ public function consulta(User $actor, array $filtros): Builder
     return $consulta;
 }
 
+
+    /** @param Collection<int, \stdClass> $operaciones */
+    public function cargarMediosPago(Collection $operaciones): void
+    {
+        $cobros = $operaciones->where('tipo', 'cobro')->pluck('operacion_id')->all();
+        $devoluciones = $operaciones->where('tipo', 'devolucion')->pluck('operacion_id')->all();
+        $pagos = Pago::with('medioPago:id,nombre')->whereIntegerInRaw('cobro_id', $cobros)
+            ->orderBy('id')->get()->groupBy('cobro_id');
+        $reintegros = DevolucionPago::with('medioPago:id,nombre')->whereIntegerInRaw('devolucion_id', $devoluciones)
+            ->orderBy('id')->get()->groupBy('devolucion_id');
+
+        foreach ($operaciones as $operacion) {
+            $esCobro = $operacion->tipo === 'cobro';
+            $movimientos = ($esCobro ? $pagos : $reintegros)->get($operacion->operacion_id, collect());
+            $operacion->medios_pago = [];
+
+            foreach ($movimientos->groupBy('medio_pago_id') as $grupo) {
+                $monto = '0.00';
+                foreach ($grupo as $movimiento) {
+                    $monto = bcadd($monto, $movimiento->monto, 2);
+                }
+
+                $medio = $grupo->first();
+                $nombre = $medio->medio_pago_nombre ?: ($medio->medioPago?->nombre ?? 'Medio sin nombre');
+                $operacion->medios_pago[] = $nombre.' · '.($esCobro ? '' : '−').'S/ '.$monto;
+            }
+        }
+    }
 
     public function resumen(Builder $consulta): array
     {

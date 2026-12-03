@@ -4,6 +4,7 @@ namespace App\Livewire\Cobros;
 
 use App\Models\Cobro;
 use App\Models\ConfiguracionFacturacion;
+use App\Models\ProcesoCobro;
 use App\Models\User;
 use App\Services\Cajas\AccesoCajas;
 use App\Services\Pos\AccesoPos;
@@ -22,8 +23,12 @@ class CobroDetallePantalla extends Component
     #[Locked]
     public int $cobroId;
 
+    #[Locked]
+    public bool $desdeVentas = false;
+
     public function mount(Cobro $cobro): void
     {
+        $this->desdeVentas = request()->routeIs('ventas.cobro');
         $this->cobroId = $cobro->id;
         $this->cobro();
     }
@@ -50,6 +55,7 @@ class CobroDetallePantalla extends Component
         }
         $historial = $cobro->devoluciones()->whereIn('turno_caja_id', AccesoCajas::consulta(Auth::user())->select('id'))->orderByDesc('id')->get();
 
-        return view('livewire.cobros.detalle', ['cobro' => $cobro, 'devuelto' => $devuelto, 'historialDevoluciones' => $historial]);
+        return view('livewire.cobros.detalle', ['cobro' => $cobro, 'devuelto' => $devuelto, 'historialDevoluciones' => $historial,
+            'tieneProceso' => ProcesoCobro::where('cobro_id', $cobro->id)->exists()]);
     }
 }

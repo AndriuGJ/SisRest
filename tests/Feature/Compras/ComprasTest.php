@@ -291,12 +291,42 @@ test('history snapshots survive renames and lists filter by provider debt dates 
 
 test('livewire purchase form saves reviewable draft and confirms credit with shared sweetalert', function () {
     Livewire::test(CompraFormulario::class)->set('proveedorId', (string) $this->proveedor->id)->set('condicion', 'credito')->set('vencimiento', now()->addDay()->format('Y-m-d'))
-        ->set('filas', ['a' => filaCompra($this->arroz)])->call('save')->assertHasNoErrors()->assertRedirect(route('compras.ver', Compra::firstOrFail()));
+        ->set('buscarArticulo', $this->arroz->codigo)->assertSee($this->arroz->nombre)
+        ->call('seleccionarArticulo', $this->arroz->id)
+        ->call('agregarArticulo')->assertHasErrors('entrada.costo')
+        ->set('entrada.cantidad', '10')->set('entrada.costo', '2')
+        ->call('save')->assertHasErrors('filas')
+        ->call('agregarArticulo')->assertHasNoErrors()
+        ->assertSee('Precio unitario')->assertSet('buscarArticulo', '')
+        ->call('save')->assertHasNoErrors()->assertRedirect(route('compras.ver', Compra::firstOrFail()));
     $compra = Compra::firstOrFail();
     $detalle = Livewire::test(DetalleLivewire::class, ['compra' => $compra])->call('requestConfirm')->assertDispatched('app:confirm');
     expect($this->arroz->fresh()->stock_actual)->toBe('0.0000');
     $detalle->call('execute')->assertHasNoErrors()->assertSee('Confirmada');
     expect($this->arroz->fresh()->stock_actual)->toBe('10.0000');
+});
+
+test('purchase entry edits a saved line and validates discounts and duplicate articles', function () {
+    $compra = crearCompra($this->actor, $this->proveedor, $this->arroz);
+    $componente = Livewire::test(CompraFormulario::class, ['compra' => $compra]);
+    $clave = array_key_first($componente->get('filas'));
+
+    $componente->call('seleccionarArticulo', $this->arroz->id)
+        ->set('entrada.costo', '2')
+        ->call('agregarArticulo')->assertHasErrors('entrada.articuloId')
+        ->call('editarFila', $clave)
+        ->set('entrada.cantidad', '2')
+        ->set('entrada.descuento', '9')
+        ->call('agregarArticulo')->assertHasErrors('entrada.descuento')
+        ->set('entrada.descuento', '1')
+        ->set('entrada.impuestos', '0.50')
+        ->call('agregarArticulo')->assertHasNoErrors()
+        ->call('save')->assertHasNoErrors();
+
+    $detalle = $compra->detalles()->firstOrFail();
+    expect($detalle->cantidad)->toBe('2.0000')
+        ->and($detalle->total)->toBe('3.00')
+        ->and($detalle->impuestos)->toBe('0.50');
 });
 
 test('confirmation permissions and dialog versions are rechecked immediately before receiving', function () {

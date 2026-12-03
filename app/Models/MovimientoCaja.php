@@ -65,7 +65,7 @@ class MovimientoCaja extends Model
 
     public function conceptoVisible(): string
     {
-        if (! in_array($this->origen_type, [Pago::class, PagoCompra::class], true)) {
+        if (! in_array($this->origen_type, [Pago::class, PagoCompra::class, DevolucionPago::class], true)) {
             return $this->concepto;
         }
 
@@ -74,6 +74,7 @@ class MovimientoCaja extends Model
         return match (true) {
             $origen instanceof Pago && $origen->cobro !== null => 'Cobro '.$origen->cobro->folio(),
             $origen instanceof PagoCompra && $origen->compra !== null => 'Pago de compra '.$origen->compra->folio(),
+            $origen instanceof DevolucionPago && $origen->devolucion !== null => 'Devolución '.$origen->devolucion->folio(),
             default => $this->concepto,
         };
     }

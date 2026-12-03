@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstadoDevolucion;
+use App\Support\Folio;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +35,11 @@ class Devolucion extends Model
     use LogsActivity;
 
     protected $table = 'devoluciones';
+
+    public function folio(): string
+    {
+        return Folio::mostrar(Folio::Devolucion, $this->id);
+    }
 
     protected $fillable = [
         'caja_nombre',

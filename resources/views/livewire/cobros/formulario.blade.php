@@ -235,12 +235,76 @@
                     </div>
                 </details>
             @endif
-            <div class="cobro-medios-title flex items-center justify-between gap-3">
-                <h2>Formas de pago</h2>
-                <flux:button size="sm" wire:click="mixedPayment" icon="squares-plus" :disabled="$pagoMixto">
-                    {{ $pagoMixto ? 'Pago mixto activo' : 'Pago mixto' }}</flux:button>
+            <div class="cobro-medios-title flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2>{{ $pagoMixto ? 'Pago mixto' : 'Formas de pago' }}</h2>
+                    @if ($pagoMixto)
+                        <p class="mt-1 text-xs text-zinc-500">Ingresa directamente cuánto paga con cada medio.</p>
+                    @endif
+                </div>
+                @if ($pagoMixto)
+                    <flux:button type="button" size="sm" icon="arrow-path" wire:click="limpiarMontosMixtos">Limpiar montos</flux:button>
+                @else
+                    <flux:button type="button" size="sm" wire:click="mixedPayment" icon="squares-plus">Pago mixto</flux:button>
+                @endif
             </div>
-            @if (!$pagoMixto)
+            @if ($pagoMixto)
+                <div class="@container">
+                    <div class="grid gap-2.5 @md:grid-cols-2" role="group" aria-label="Medios de pago mixto">
+                        @forelse ($pagosVista as $clave => $pago)
+                            @php($medio = $medios->firstWhere('id', (int) $pago['medioId']))
+                            @php($requiereOperacion = $medio && ($medio->requiere_referencia || in_array(mb_strtolower($medio->codigo), ['yape', 'plin'], true)))
+                            @php($tieneMonto = $pago['monto'] !== '' && !preg_match('/^0+(?:[.,]0{1,2})?$/', $pago['monto']))
+                            <div wire:key="pago-{{ $clave }}" class="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-900/50">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <h3 class="wrap-break-word text-sm font-semibold">{{ $medio?->nombre ?? 'Medio no disponible' }}</h3>
+                                        <p class="text-[0.65rem] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                                            {{ $medio?->afecta_efectivo ? 'Efectivo' : 'Pago digital' }}
+                                        </p>
+                                    </div>
+                                    <div class="flex w-28 shrink-0 items-center gap-2">
+                                        <span aria-hidden="true" class="text-xs font-semibold text-zinc-500">S/</span>
+                                        <flux:input size="sm" wire:model.live.debounce.300ms="pagos.{{ $clave }}.monto"
+                                            inputmode="decimal" placeholder="0.00"
+                                            aria-label="Importe de {{ $medio?->nombre ?? 'medio no disponible' }} en soles"
+                                            class="text-right tabular-nums" />
+                                    </div>
+                                </div>
+                                @if ($medio && (!$medio->afecta_efectivo || $requiereOperacion))
+                                    <flux:input size="sm" wire:model="pagos.{{ $clave }}.referencia"
+                                        aria-label="Número de operación de {{ $medio->nombre }}"
+                                        :placeholder="$requiereOperacion ? 'N.º de operación' : 'N.º de operación (opcional)'"
+                                        maxlength="150" :required="$requiereOperacion && $tieneMonto" />
+                                @endif
+                                <details class="text-xs text-zinc-500">
+                                    <summary class="cursor-pointer">Opciones de {{ $medio?->nombre ?? 'pago' }}</summary>
+                                    <div class="mt-2 space-y-2">
+                                        @if ($medio?->afecta_efectivo)
+                                            <flux:input size="sm" wire:model.live.debounce.300ms="pagos.{{ $clave }}.entregado"
+                                                label="Efectivo recibido (S/)" inputmode="decimal" placeholder="Igual a lo aplicado" />
+                                            <div class="flex flex-wrap gap-1">
+                                                <button type="button" class="cobro-rapido cobro-exacto"
+                                                    wire:click="efectivoRapido('{{ $clave }}', 'exacto')">Exacto</button>
+                                                @foreach (['10', '20', '50', '100', '200'] as $billete)
+                                                    <button type="button" class="cobro-rapido"
+                                                        wire:click="efectivoRapido('{{ $clave }}', '{{ $billete }}')">S/ {{ $billete }}</button>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                        <div class="flex flex-wrap gap-2">
+                                            <flux:button type="button" size="sm" wire:click="completarPago('{{ $clave }}')">Completar saldo</flux:button>
+                                            <flux:button type="button" size="sm" variant="ghost" wire:click="limpiarPago('{{ $clave }}')">Limpiar medio</flux:button>
+                                        </div>
+                                    </div>
+                                </details>
+                            </div>
+                        @empty
+                            <p class="text-sm text-zinc-500">No hay medios de pago activos.</p>
+                        @endforelse
+                    </div>
+                </div>
+            @else
                 <div class="flex flex-wrap gap-2" role="group" aria-label="Medios de pago">
                     @foreach ($medios as $opcion)
                         <button type="button" wire:click="usarMedio({{ $opcion->id }})"
@@ -248,21 +312,14 @@
                             aria-pressed="{{ collect($pagosVista)->contains('medioId', (string) $opcion->id) ? 'true' : 'false' }}">{{ $opcion->nombre }}</button>
                     @endforeach
                 </div>
-            @else<p class="text-xs text-zinc-500">Ingresa el importe en los medios que usarás y deja los demás
-                    vacíos o en cero. Por ejemplo: S/ 30 en efectivo y S/ 10 en Plin.</p>
-            @endif
-            <div class="space-y-4">
-                @forelse($pagosVista as $clave=>$pago)
-                    @php($medio = $medios->firstWhere('id', (int) $pago['medioId']))
-                    @php($requiereOperacion = $medio && ($medio->requiere_referencia || in_array(mb_strtolower($medio->codigo), ['yape', 'plin'], true)))
-                    <div wire:key="pago-{{ $clave }}"
-                        class="cobro-pago space-y-3 border border-zinc-200 p-3 dark:border-zinc-700">
-                        <div class="flex items-center justify-between gap-2">
-                            @if ($pagoMixto)
-                                <h3 class="text-sm font-semibold">{{ $medio?->nombre ?? 'Medio no disponible' }}</h3>
-                                <flux:button variant="ghost" size="sm" icon="x-mark"
-                                    wire:click="limpiarPago('{{ $clave }}')"
-                                aria-label="Limpiar importe de {{ $medio?->nombre }}" />@else<div class="flex-1">
+                <div class="space-y-4">
+                    @forelse($pagosVista as $clave=>$pago)
+                        @php($medio = $medios->firstWhere('id', (int) $pago['medioId']))
+                        @php($requiereOperacion = $medio && ($medio->requiere_referencia || in_array(mb_strtolower($medio->codigo), ['yape', 'plin'], true)))
+                        <div wire:key="pago-{{ $clave }}"
+                            class="cobro-pago space-y-3 border border-zinc-200 p-3 dark:border-zinc-700">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex-1">
                                     <flux:select wire:model.live="pagos.{{ $clave }}.medioId"
                                         label="Medio de pago">
                                         <option value="">Seleccionar medio</option>
@@ -274,47 +331,46 @@
                                 <flux:button variant="ghost" size="sm" icon="trash"
                                     wire:click="removePayment('{{ $clave }}')"
                                     aria-label="Quitar medio de pago" />
-                            @endif
-                        </div>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <flux:input wire:model.live.debounce.300ms="pagos.{{ $clave }}.monto"
-                                label="Importe aplicado (S/)" inputmode="decimal" placeholder="0.00" />
-                            @if ($medio?->afecta_efectivo)
-                                <flux:input wire:model.live.debounce.300ms="pagos.{{ $clave }}.entregado"
-                                    label="Efectivo recibido (S/)" inputmode="decimal"
-                                    placeholder="Igual a lo aplicado" />
-                            @endif
-                        </div>
-                        <flux:button size="sm" variant="ghost"
-                            wire:click="completarPago('{{ $clave }}')">Completar saldo en este medio
-                        </flux:button>
-                        @if (
-                            $medio &&
-                                (!$medio->afecta_efectivo || $requiereOperacion) &&
-                                (!$pagoMixto || ($pago['monto'] !== '' && !preg_match('/^0+(?:[.,]0{1,2})?$/', $pago['monto']))))
-                            <flux:input wire:model="pagos.{{ $clave }}.referencia"
-                                label="{{ $requiereOperacion ? 'Número de operación' : 'Número de operación (opcional)' }}"
-                                maxlength="150" :required="$requiereOperacion" />
-                        @endif
-                        @if ($medio?->afecta_efectivo)
-                            <div>
-                                <p class="mb-2 text-xs text-zinc-500">Efectivo rápido · monto recibido</p>
-                                <div class="flex flex-wrap gap-1"><button type="button"
-                                        class="cobro-rapido cobro-exacto"
-                                        wire:click="efectivoRapido('{{ $clave }}','exacto')">Exacto</button>
-                                    @foreach (['10', '20', '50', '100', '200'] as $billete)
-                                        <button type="button" class="cobro-rapido"
-                                            wire:click="efectivoRapido('{{ $clave }}','{{ $billete }}')">S/
-                                            {{ $billete }}</button>
-                                    @endforeach
-                                </div>
                             </div>
-                        @endif
-                    </div>
-                @empty<p class="text-sm text-zinc-500">Selecciona un medio de pago. Si el total es cero, registra
-                        el cobro sin pagos.</p>
-                @endforelse
-            </div>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <flux:input wire:model.live.debounce.300ms="pagos.{{ $clave }}.monto"
+                                    label="Importe aplicado (S/)" inputmode="decimal" placeholder="0.00" />
+                                @if ($medio?->afecta_efectivo)
+                                    <flux:input wire:model.live.debounce.300ms="pagos.{{ $clave }}.entregado"
+                                        label="Efectivo recibido (S/)" inputmode="decimal"
+                                        placeholder="Igual a lo aplicado" />
+                                @endif
+                            </div>
+                            <flux:button size="sm" variant="ghost"
+                                wire:click="completarPago('{{ $clave }}')">Completar saldo en este medio
+                            </flux:button>
+                            @if (
+                                $medio &&
+                                    (!$medio->afecta_efectivo || $requiereOperacion))
+                                <flux:input wire:model="pagos.{{ $clave }}.referencia"
+                                    label="{{ $requiereOperacion ? 'Número de operación' : 'Número de operación (opcional)' }}"
+                                    maxlength="150" :required="$requiereOperacion" />
+                            @endif
+                            @if ($medio?->afecta_efectivo)
+                                <div>
+                                    <p class="mb-2 text-xs text-zinc-500">Efectivo rápido · monto recibido</p>
+                                    <div class="flex flex-wrap gap-1"><button type="button"
+                                            class="cobro-rapido cobro-exacto"
+                                            wire:click="efectivoRapido('{{ $clave }}','exacto')">Exacto</button>
+                                        @foreach (['10', '20', '50', '100', '200'] as $billete)
+                                            <button type="button" class="cobro-rapido"
+                                                wire:click="efectivoRapido('{{ $clave }}','{{ $billete }}')">S/
+                                                {{ $billete }}</button>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    @empty<p class="text-sm text-zinc-500">Selecciona un medio de pago. Si el total es cero, registra
+                            el cobro sin pagos.</p>
+                    @endforelse
+                </div>
+            @endif
             <div class="cobro-balance grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
                 <div>
                     <p>Total a cobrar</p><strong>S/ {{ $total }}</strong>

@@ -158,6 +158,7 @@
                                 Caja
                             </th>
 
+                            <th scope="col" class="px-4 py-3">Medios de pago</th>
                             <th class="px-4 py-3 text-right">
                                 Importe
                             </th>
@@ -172,7 +173,7 @@
                                 <td class="px-4 py-3">
 
                                     <p class="max-w-64 break-all font-medium">
-                                        {{ $operacion->tipo === 'cobro' ? \App\Support\Folio::mostrar(\App\Support\Folio::Cobro, (int) $operacion->cobro_id) : $operacion->codigo }}
+                                        {{ $operacion->tipo === 'cobro' ? \App\Support\Folio::mostrar(\App\Support\Folio::Cobro, (int) $operacion->cobro_id) : \App\Support\Folio::mostrar(\App\Support\Folio::Devolucion, (int) $operacion->operacion_id) }}
                                     </p>
 
                                     <p class="mt-1 whitespace-nowrap text-xs text-zinc-500">
@@ -214,6 +215,16 @@
                                 <td class="whitespace-nowrap px-4 py-3">
                                     {{ $operacion->caja }}
                                 </td>
+                                <td class="min-w-44 px-4 py-3 text-sm">
+                                    @if ($operacion->tipo === 'cobro' && count($operacion->medios_pago) > 1)
+                                        <flux:badge size="sm" color="violet" class="mb-1">Mixto</flux:badge>
+                                    @endif
+                                    @forelse ($operacion->medios_pago as $medio)
+                                        <p class="tabular-nums">{{ $medio }}</p>
+                                    @empty
+                                        <span class="text-zinc-500">Sin movimiento</span>
+                                    @endforelse
+                                </td>
                                 <td
                                     class="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums {{ $operacion->tipo === 'devolucion' ? 'text-red-600 dark:text-red-400' : '' }}">
                                     {{ $moneda($operacion->importe) }}
@@ -224,7 +235,7 @@
                         @empty
 
                             <tr>
-                                <td colspan="6" class="px-4 py-10 text-center text-zinc-500">
+                                <td colspan="7" class="px-4 py-10 text-center text-zinc-500">
                                     No hay operaciones con estos filtros.
                                 </td>
                             </tr>

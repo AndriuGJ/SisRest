@@ -309,12 +309,13 @@
         <thead>
             <tr>
                 <th style="width: 4%;">N°</th>
-                <th style="width: 21%;">Código / Fecha</th>
-                <th style="width: 22%;">Cliente / Pedido</th>
-                <th style="width: 13%;">Operación</th>
-                <th style="width: 13%;">Modalidad</th>
-                <th style="width: 12%;">Caja</th>
-                <th class="derecha" style="width: 15%;">Importe</th>
+                <th style="width: 18%;">Código / Fecha</th>
+                <th style="width: 18%;">Cliente / Pedido</th>
+                <th style="width: 11%;">Operación</th>
+                <th style="width: 10%;">Modalidad</th>
+                <th style="width: 10%;">Caja</th>
+                <th style="width: 18%;">Medios de pago</th>
+                <th class="derecha" style="width: 11%;">Importe</th>
             </tr>
         </thead>
 
@@ -327,7 +328,7 @@
                     </td>
 
                     <td>
-                        <strong>{{ $operacion->tipo === 'cobro' ? \App\Support\Folio::mostrar(\App\Support\Folio::Cobro, (int) $operacion->cobro_id) : $operacion->codigo }}</strong>
+                        <strong>{{ $operacion->tipo === 'cobro' ? \App\Support\Folio::mostrar(\App\Support\Folio::Cobro, (int) $operacion->cobro_id) : \App\Support\Folio::mostrar(\App\Support\Folio::Devolucion, (int) $operacion->operacion_id) }}</strong>
 
                         <p class="secundario">
                             {{ \Carbon\CarbonImmutable::parse($operacion->fecha)->format('d/m/Y H:i') }}
@@ -364,6 +365,17 @@
                         {{ $operacion->caja }}
                     </td>
 
+                    <td>
+                        @if ($operacion->tipo === 'cobro' && count($operacion->medios_pago) > 1)
+                            <strong>Mixto</strong>
+                        @endif
+                        @forelse ($operacion->medios_pago as $medio)
+                            <div>{{ $medio }}</div>
+                        @empty
+                            <span class="secundario">Sin movimiento</span>
+                        @endforelse
+                    </td>
+
                     <td class="derecha {{ $operacion->tipo === 'devolucion' ? 'negativo' : '' }}">
                         {{ $moneda($operacion->importe) }}
                     </td>
@@ -372,7 +384,7 @@
             @empty
 
                 <tr>
-                    <td colspan="7" class="sin-resultados">
+                    <td colspan="8" class="sin-resultados">
                         No hay operaciones con los filtros seleccionados.
                     </td>
                 </tr>

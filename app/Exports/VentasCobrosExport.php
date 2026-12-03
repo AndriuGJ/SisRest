@@ -58,7 +58,7 @@ class VentasCobrosExport extends DefaultValueBinder implements
                     CarbonImmutable::parse($operacion->fecha)
                 ),
 
-                $operacion->tipo === 'cobro' ? Folio::mostrar(Folio::Cobro, (int) $operacion->cobro_id) : $operacion->codigo,
+                $operacion->tipo === 'cobro' ? Folio::mostrar(Folio::Cobro, (int) $operacion->cobro_id) : Folio::mostrar(Folio::Devolucion, (int) $operacion->operacion_id),
                 Folio::mostrar(Folio::Cobro, (int) $operacion->cobro_id),
                 Folio::mostrar(Folio::Pedido, (int) $operacion->pedido_id),
                 $operacion->cliente ?: 'Sin cliente',
@@ -71,6 +71,11 @@ class VentasCobrosExport extends DefaultValueBinder implements
                     ?? 'Otra',
 
                 $operacion->caja,
+
+                $operacion->medios_pago === [] ? 'Sin movimiento' : implode("\n", [
+                    ...($operacion->tipo === 'cobro' && count($operacion->medios_pago) > 1 ? ['Mixto'] : []),
+                    ...$operacion->medios_pago,
+                ]),
 
                 (float) $operacion->importe,
             ];
@@ -125,6 +130,7 @@ class VentasCobrosExport extends DefaultValueBinder implements
                 'Operación',
                 'Modalidad',
                 'Caja',
+                'Medios de pago',
                 'Importe',
             ],
 
@@ -147,7 +153,8 @@ class VentasCobrosExport extends DefaultValueBinder implements
             'F' => 17,
             'G' => 19,
             'H' => 20,
-            'I' => 20,
+            'I' => 32,
+            'J' => 20,
         ];
     }
 
@@ -176,7 +183,7 @@ class VentasCobrosExport extends DefaultValueBinder implements
         );
 
         for ($fila = 1; $fila <= 7; $fila++) {
-            $sheet->mergeCells("A{$fila}:I{$fila}");
+            $sheet->mergeCells("A{$fila}:J{$fila}");
         }
 
         $sheet->getRowDimension(1)->setRowHeight(30);
@@ -191,14 +198,16 @@ class VentasCobrosExport extends DefaultValueBinder implements
                 ->getNumberFormat()
                 ->setFormatCode('dd/mm/yyyy hh:mm');
 
-            $sheet->getStyle("I13:I{$ultimaFila}")
+            $sheet->getStyle("I13:I{$ultimaFila}")->getAlignment()->setWrapText(true);
+
+            $sheet->getStyle("J13:J{$ultimaFila}")
                 ->getNumberFormat()
                 ->setFormatCode(
                     '"S/ " #,##0.00;[Red]"- S/ " #,##0.00'
                 );
         }
 
-        $sheet->setAutoFilter("A12:I{$ultimaFila}");
+        $sheet->setAutoFilter("A12:J{$ultimaFila}");
 
         $sheet->freezePane('A13');
 
@@ -227,7 +236,7 @@ class VentasCobrosExport extends DefaultValueBinder implements
                 ],
             ],
 
-            'A12:I12' => [
+            'A12:J12' => [
                 'font' => ['bold' => true],
                 'fill' => [
                     'fillType' => 'solid',
