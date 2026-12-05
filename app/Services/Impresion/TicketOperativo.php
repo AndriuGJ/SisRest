@@ -48,6 +48,9 @@ class TicketOperativo
             $lineas[] = $separador;
             foreach ($contenido['lineas'] as $fila) {
                 $agregar($fila['cantidad'].' x '.$fila['descripcion']);
+                foreach ($fila['componentes'] ?? [] as $componente) {
+                    $agregar('  '.$componente);
+                }
                 if ($fila['nota'] !== '') {
                     $agregar('  NOTA: '.$fila['nota']);
                 }
@@ -85,7 +88,8 @@ class TicketOperativo
             $lineas[] = str_pad('CANT', 4).' '.str_pad('PRODUCTO', $descripcionAncho).' '.str_pad('P.U.', 8, ' ', STR_PAD_LEFT).' '.str_pad('IMP.', 9, ' ', STR_PAD_LEFT);
             $lineas[] = $separador;
             foreach ($contenido['lineas'] as $fila) {
-                $precio = $fila['precio'] ?? '0.00';
+                [$entero, $decimales] = explode('.', $fila['precio'] ?? '0.00', 2) + [1 => ''];
+                $precio = $entero.'.'.str_pad(rtrim($decimales, '0'), 2, '0');
                 $total = $fila['total'] ?? '0.00';
                 if (strlen($fila['cantidad']) > 4 || strlen($precio) > 8 || strlen($total) > 9) {
                     $agregar($fila['cantidad'].' x '.$fila['descripcion']);
@@ -103,6 +107,13 @@ class TicketOperativo
                     $importe('  Descuento', '-'.$fila['descuento']);
                 }
                 foreach ($fila['extra'] as $texto) {
+                    if (isset($contenido['qr']) && (
+                        preg_match('/^Afectacion IGV: [0-9]{2}$/D', $texto)
+                        || str_starts_with($texto, 'Código: ')
+                    )) {
+                        continue;
+                    }
+
                     $agregar('  '.$texto);
                 }
             }
@@ -117,6 +128,13 @@ class TicketOperativo
                     'Envío pendiente' => 'DELIVERY',
                     default => $fila['nombre'],
                 }, $fila['monto']);
+            }
+            if (! empty($contenido['efectivo'])) {
+                $lineas[] = $separador;
+                foreach ($contenido['efectivo'] as $fila) {
+                    $importe($fila['nombre'].':', $fila['monto']);
+                }
+                $lineas[] = $separador;
             }
             $agregar($contenido['letras'] ?? '');
             if ($contenido['pagos'] !== []) {

@@ -1,0 +1,39 @@
+{
+	"emisor": {
+		"tipodoc": "6",
+		"ruc": "20607599727",
+		"razon_social": "INSTITUTO INTERNACIONAL DE SOFTWARE S.A.C.",
+		"nombre_comercial": "ACADEMIA DE SOFTWARE",
+		"departamento": "LAMBAYEQUE",
+		"provincia": "CHICLAYO",
+		"distrito": "CHICLAYO",
+		"direccion": "CALLE OCHO DE OCTUBRE 123",
+		"ubigeo": "140101",
+		"usuario_sol": "MODDATOS",
+		"clave_sol": "MODDATOS"
+	},
+	"cabecera": {
+		"tipo_comprobante": "RA",
+		"tipodoc": "RA",
+		"serie": "20230522",
+		"correlativo": 8,
+		"fecha_emision": "2023-05-21",
+		"fecha_envio": "2023-05-22"
+	},
+	"items": [
+		{
+			"item": 1,
+			"tipodoc": "01",
+			"serie": "F001",
+			"correlativo": 5296,
+			"motivo": "Error en Documento"
+		},
+		{
+			"item": 2,
+			"tipodoc": "01",
+			"serie": "F004",
+			"correlativo": 5297,
+			"motivo": "Error en Documento"
+		}
+	]
+}

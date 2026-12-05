@@ -16,6 +16,14 @@ class ArchivoResumenController
         $actor = Auth::user();
         abort_unless($actor instanceof User, 403);
         AccesoResumenes::autorizar($actor, $resumen);
+        if ($resumen->proveedor === 'api') {
+            $url = match ($archivo) {
+                'xml' => $resumen->xml_url, 'cdr' => $resumen->cdr_url, default => abort(404)
+            };
+            abort_unless(is_string($url) && filter_var($url, FILTER_VALIDATE_URL) && parse_url($url, PHP_URL_SCHEME) === 'https', 404);
+
+            return redirect()->away($url, 302, ['Cache-Control' => 'private, no-store']);
+        }
         $ruta = match ($archivo) {
             'xml' => $resumen->xml_ruta, 'cdr' => $resumen->cdr_ruta, default => abort(404)
         };

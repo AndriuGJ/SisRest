@@ -15,7 +15,6 @@ use App\Models\User;
 use App\Services\Cajas\AccesoCajas;
 use App\Services\Configuracion\GestionImpresoras;
 use App\Services\Facturacion\AccesoFacturacion;
-use App\Services\Facturacion\CertificadoFiscal;
 use App\Services\Facturacion\ConfigurarFacturacion;
 use App\Services\Facturacion\EmitirComprobante;
 use App\Services\Facturacion\ReglasFiscales;
@@ -56,11 +55,10 @@ class ProcesarVenta
         $empresa = Empresa::firstOrFail();
         $config = ConfiguracionFacturacion::firstOrFail();
 
-        //EMITIR COMPROBANTES
+        // EMITIR COMPROBANTES
 
         EmitirComprobante::configurada($empresa, $config, CarbonImmutable::now('America/Lima'));
 
-        app(CertificadoFiscal::class)->cargar($config);
         Validator::make(['serieId' => $serieId], ['serieId' => ['required', 'integer', 'exists:series_comprobante,id']])->validate();
         $serie = SerieComprobante::with('tipoComprobante')->findOrFail($serieId);
         ReglasFiscales::exigir($serie->activo && $serie->tipoComprobante->activo && $serie->tipoComprobante->disponible_venta && $serie->tipoComprobante->codigo === $documento && $serie->entorno === $config->entorno->value, 'Selecciona una serie activa del documento y entorno actuales.');

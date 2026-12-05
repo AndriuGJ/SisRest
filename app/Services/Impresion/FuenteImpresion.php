@@ -23,8 +23,8 @@ use Illuminate\Validation\ValidationException;
 use NumberFormatter;
 
 /**
- * @phpstan-type Linea array{descripcion:string,cantidad:string,nota:string,extra:list<string>,precio?:numeric-string,descuento?:numeric-string,total?:numeric-string}
- * @phpstan-type Contenido array{formato?:string,revision?:string,letras?:string,version:int,titulo:string,empresa:list<string>,referencia:string,fecha:string,datos:list<string>,lineas:list<Linea>,totales:list<array{nombre:string,monto:numeric-string}>,pagos:list<array{nombre:string,monto:numeric-string,extra:list<string>}>,avisos:list<string>,qr?:string,logo?:string|null,tipografia?:array{fuente:string,tamano:int,grafica:bool}}
+ * @phpstan-type Linea array{descripcion:string,cantidad:string,nota:string,extra:list<string>,componentes?:list<string>,precio?:numeric-string,descuento?:numeric-string,total?:numeric-string}
+ * @phpstan-type Contenido array{formato?:string,revision?:string,letras?:string,version:int,titulo:string,empresa:list<string>,referencia:string,fecha:string,datos:list<string>,lineas:list<Linea>,totales:list<array{nombre:string,monto:numeric-string}>,efectivo?:list<array{nombre:string,monto:numeric-string}>,pagos:list<array{nombre:string,monto:numeric-string,extra:list<string>}>,avisos:list<string>,qr?:string,consulta?:string,logo?:string|null,tipografia?:array{fuente:string,tamano:int,grafica:bool}}
  * @phpstan-type Identidad array{pedido:Pedido,modelo:class-string,id:int,tipo:string,area:int}
  */
 class FuenteImpresion
@@ -144,16 +144,41 @@ class FuenteImpresion
         if ($envio->pedido->mozo_nombre) {
             $base['datos'][] = 'MOZO: '.$envio->pedido->mozo_nombre;
         }
-        foreach ($envio->detalles as $d) {
-            $cantidad = bcsub($d->cantidad, $d->cantidad_anulada, 4);
-            if (bccomp($cantidad, '0', 4) <= 0) {
+        $grupos = $envio->detalles
+            ->filter(fn ($detalle) => bccomp($detalle->cantidad, $detalle->cantidad_anulada, 4) > 0)
+            ->groupBy(fn ($detalle) => $detalle->detallePedido->padre
+                ? 'combo-'.$detalle->detallePedido->padre->id
+                : 'producto-'.$detalle->id);
+
+        foreach ($grupos as $grupo) {
+            $primero = $grupo->first();
+            $combo = $primero->detallePedido->padre;
+            if (! $combo) {
+                $cantidad = bcsub($primero->cantidad, $primero->cantidad_anulada, 4);
+                $base['lineas'][] = ['descripcion' => $primero->descripcion, 'cantidad' => Cantidad::mostrar($cantidad), 'nota' => $primero->nota ?? '', 'extra' => []];
+
                 continue;
             }
-            $extra = [];
-            if ($d->detallePedido->padre) {
-                $extra[] = 'Combo: '.$d->detallePedido->padre->descripcion;
+
+            $notas = $grupo->map(fn ($detalle): string => $detalle->nota ?? '')->unique();
+            $notaComun = $notas->count() === 1;
+            $componentes = [];
+            foreach ($grupo as $detalle) {
+                $cantidad = Cantidad::mostrar(bcsub($detalle->cantidad, $detalle->cantidad_anulada, 4));
+                $componente = '('.$cantidad.' '.$detalle->descripcion.')';
+                if (! $notaComun && $detalle->nota) {
+                    $componente .= ' · NOTA: '.$detalle->nota;
+                }
+                $componentes[] = $componente;
             }
-            $base['lineas'][] = ['descripcion' => $d->descripcion, 'cantidad' => Cantidad::mostrar($cantidad), 'nota' => $d->nota ?? '', 'extra' => $extra];
+
+            $base['lineas'][] = [
+                'descripcion' => $combo->descripcion,
+                'cantidad' => Cantidad::mostrar($combo->cantidadVigente()),
+                'nota' => $notaComun ? $notas->first() : '',
+                'extra' => [],
+                'componentes' => $componentes,
+            ];
         }
         if ($base['lineas'] === []) {
             throw ValidationException::withMessages(['impresion' => 'Este envío no tiene cantidades vigentes que imprimir. Consulta sus avisos de anulación.']);

@@ -84,14 +84,76 @@ function showFlash() {
     });
 }
 
+let avisoCaja = null;
+
+function sincronizarAvisoCaja() {
+    const aviso = document.querySelector('[data-pos-caja-cerrada]');
+    if (aviso === avisoCaja) return;
+
+    avisoCaja = aviso;
+    if (!aviso) {
+        if (Swal.getPopup()?.classList.contains('pos-alerta-caja')) Swal.close();
+        return;
+    }
+
+    const enlace = aviso.querySelector('[data-pos-caja-enlace]');
+    const contenido = document.createElement('div');
+    contenido.append(aviso.querySelector('[data-pos-caja-icono]').content.cloneNode(true));
+
+    const titulo = document.createElement('p');
+    titulo.className = 'pos-alerta-caja-etiqueta';
+    titulo.textContent = aviso.querySelector('[data-pos-caja-titulo]').textContent;
+    contenido.append(titulo);
+
+    const mensaje = document.createElement('p');
+    mensaje.className = 'pos-alerta-caja-mensaje';
+    mensaje.textContent = aviso.querySelector('[data-pos-caja-mensaje]').textContent;
+    contenido.append(mensaje);
+
+    void Swal.fire({
+        ...defaults,
+        position: 'center',
+        width: 'min(34rem, calc(100vw - 2rem))',
+        html: contenido,
+        showCloseButton: false,
+        showConfirmButton: Boolean(enlace),
+        confirmButtonText: enlace?.textContent.trim() || 'Aceptar',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        customClass: {
+            ...defaults.customClass,
+            popup: 'app-alert pos-alerta-caja',
+        },
+        didOpen: (popup) => popup.setAttribute('aria-label', titulo.textContent),
+    }).then(({ isConfirmed }) => {
+        if (!isConfirmed || !enlace || !aviso.isConnected) return;
+
+        if (window.Livewire?.navigate) window.Livewire.navigate(enlace.href);
+        else window.location.assign(enlace.href);
+    });
+}
+
+function iniciarAvisos() {
+    showFlash();
+    sincronizarAvisoCaja();
+}
+
+if (window.Livewire) {
+    window.Livewire.hook('morphed', sincronizarAvisoCaja);
+} else {
+    document.addEventListener('livewire:init', () => {
+        window.Livewire.hook('morphed', sincronizarAvisoCaja);
+    }, { once: true });
+}
+
 // Vite ejecuta este módulo una vez; la navegación Livewire no añade listeners.
 window.Alertas = Object.freeze({ notificar, confirmar });
 window.addEventListener('app:alert', ({ detail }) => void notificar(detail));
 window.addEventListener('app:confirm', confirmAction);
 document.addEventListener('livewire:navigating', () => Swal.close());
-document.addEventListener('livewire:navigated', showFlash);
+document.addEventListener('livewire:navigated', iniciarAvisos);
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', showFlash, { once: true });
+    document.addEventListener('DOMContentLoaded', iniciarAvisos, { once: true });
 } else {
-    showFlash();
+    iniciarAvisos();
 }

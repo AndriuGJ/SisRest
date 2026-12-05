@@ -1,0 +1,87 @@
+{
+  "ose": 0,
+  "emisor": {
+    "ose": 0,
+    "ruc": "10199208841",
+    "razon_social": "RAMOS VARGAS PORFIRIO",
+    "nombre_comercial": "RAMOS VARGAS PORFIRIO",
+    "ubigeo": "150130",
+    "departamento": "LIMA",
+    "provincia": "LIMA",
+    "distrito": "SAN BORJA",
+    "direccion": "Av losss jaja",
+    "usuario_sol": "MODDATOS",
+    "clave_sol": "MODDATOS",
+    "tipodoc": 6,
+    "api_id": "test-85e5b0ae-255c-4891-a595-0b98c65c9854",
+    "api_clave": "test-Hty/M6QshYvPgItX2P0+Kw==",
+    "cuenta_detraccion": "23423",
+    "pais": "PE"
+  },
+  "cliente": {
+    "razon_social": "CONTRATISTAS ASOCIADOS PACIFICO S.R.L. ",
+    "tipo_documento": 6,
+    "ruc": "20487244423",
+    "direccion": "UVC 178 LT 5B SECTOR 037 NRO. 178 U.V. PJ PROYECTO ESPECIAL HUAY",
+    "pais": "PE"
+  },
+  "cabecera": {
+    "tipo_operacion": "0101",
+    "tipo_comprobante": "01",
+    "moneda": "PEN",
+    "serie": "FE01",
+    "correlativo": 79,
+    "total_op_gravadas": "400.00",
+    "igv": "72.00",
+    "icbper": "0.00",
+    "total_op_exoneradas": "0.00",
+    "total_op_inafectas": "0.00",
+    "total_antes_impuestos": 400,
+    "total_impuestos": 72,
+    "total_despues_impuestos": 472,
+    "descuento_global": 0,
+    "suma_descuento_item": 0,
+    "total_a_pagar": "472.00",
+    "fecha_emision": "2026-07-21",
+    "hora_emision": "09:19:24",
+    "fecha_vencimiento": "2026-07-21",
+    "forma_pago": "Credito",
+    "monto_credito": "472.00",
+    "anexo_sucursal": "0000",
+    "cuotas": [
+      {
+        "numero": "001",
+        "importe": "472.00",
+        "vencimiento": "2026-08-20"
+      }
+    ],
+    "observacion": "",
+    "detraccion": false,
+    "detraccion_data": []
+  },
+  "items": [
+    {
+      "item": 1,
+      "nombre": "servicio de carga de lima a provincia",
+      "cantidad": "1.00",
+      "codigo": "P0019",
+      "valor_unitario": "400.0000000000",
+      "precio_lista": "472.0000000000",
+      "valor_total": "400.00",
+      "igv": "72.00",
+      "icbper": "0.00",
+      "factor_icbper": "0.00",
+      "total_antes_impuestos": "400.00",
+      "total_impuestos": 72,
+      "porcentaje_igv": 18,
+      "unidad": "ZZ",
+      "codigos": [
+        "S",
+        "10",
+        1000,
+        "IGV",
+        "VAT"
+      ]
+    }
+  ]
+}

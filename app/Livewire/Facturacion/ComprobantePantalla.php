@@ -8,10 +8,9 @@ use App\Models\Comprobante;
 use App\Models\User;
 use App\Services\Facturacion\AccesoFacturacion;
 use App\Services\Facturacion\EnviarComprobante;
-use App\Services\Facturacion\FalloSunat;
+use App\Services\Facturacion\IdentidadComprobante;
 use App\Services\Facturacion\ModalidadBoletas;
 use App\Services\Facturacion\ProgramarEnvioSunat;
-use App\Services\Facturacion\XmlFiscal;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -30,9 +29,6 @@ class ComprobantePantalla extends Component
 
     #[Locked]
     public bool $envioConfirmado = false;
-
-    #[Locked]
-    public ?int $reprocesarEnvioId = null;
 
     public bool $showWhatsapp = false;
 
@@ -84,8 +80,8 @@ class ComprobantePantalla extends Component
             return;
         }
 
-        $mensaje = 'Hola, adjuntamos tu comprobante '.XmlFiscal::numero($comprobante).'. Gracias por tu compra.';
-        if (XmlFiscal::dato($comprobante, 'entorno') === 'beta') {
+        $mensaje = 'Hola, adjuntamos tu comprobante '.IdentidadComprobante::numero($comprobante).'. Gracias por tu compra.';
+        if (IdentidadComprobante::dato($comprobante, 'entorno') === 'beta') {
             $mensaje .= ' Documento de prueba sin validez tributaria.';
         }
 
@@ -131,7 +127,7 @@ class ComprobantePantalla extends Component
         $c = $this->comprobante();
         AccesoFacturacion::usuario($this->actor(), 'comprobantes.emitir');
         $this->envioConfirmado = true;
-        $this->confirmar('Enviar a SUNAT', mb_strtoupper(XmlFiscal::dato($c, 'entorno')).' · '.XmlFiscal::numero($c).'. '.(ModalidadBoletas::resumen($c) ? 'Se informará esta boleta mediante un resumen y luego podrás consultar su ticket.' : 'Se enviará el XML firmado y se guardará la constancia de recepción.'), 'enviar', 'Enviar documento');
+        $this->confirmar('Enviar a SUNAT', mb_strtoupper(IdentidadComprobante::dato($c, 'entorno')).' · '.IdentidadComprobante::numero($c).'. '.(ModalidadBoletas::resumen($c) ? 'Se informará esta boleta mediante un resumen y luego podrás consultar su ticket.' : 'La API firmará el comprobante y lo enviará a SUNAT.'), 'enviar', 'Enviar documento');
     }
 
     public function enviar(): void
@@ -148,7 +144,7 @@ class ComprobantePantalla extends Component
         AccesoFacturacion::usuario($this->actor(), 'comprobantes.emitir');
         abort_if(ModalidadBoletas::resumen($c), 403);
         $this->envioConfirmado = true;
-        $this->confirmar('Enviar en segundo plano', XmlFiscal::numero($c).' · Se pondrá en la cola SUNAT. El cobro no cambia; revisa el resultado cuando termine el trabajador.', 'enviarEnCola', 'Encolar envío');
+        $this->confirmar('Enviar en segundo plano', IdentidadComprobante::numero($c).' · Se pondrá en la cola SUNAT. El cobro no cambia; revisa el resultado cuando termine el trabajador.', 'enviarEnCola', 'Encolar envío');
     }
 
     public function enviarEnCola(): void
@@ -160,34 +156,6 @@ class ComprobantePantalla extends Component
         abort_if(ModalidadBoletas::resumen($c) || $c->envios()->exists() || $c->resumenActivo()->exists(), 403);
         app(ProgramarEnvioSunat::class)->encolar($this->actor(), $c->id);
         $this->notificar('Envío en cola SUNAT. Mantén activo el trabajador y actualiza este detalle para conocer el resultado.', 'info', toast: false);
-    }
-
-    public function consultar(): void
-    {
-        app(EnviarComprobante::class)->consultar($this->actor(), $this->comprobanteId);
-        $this->notificar('Consulta terminada. Revisa la respuesta registrada.', 'info');
-    }
-
-    public function solicitarReprocesamiento(int $envioId): void
-    {
-        $c = $this->comprobante();
-        AccesoFacturacion::usuario($this->actor(), 'comprobantes.emitir');
-        $c->envios()->findOrFail($envioId);
-        $this->reprocesarEnvioId = $envioId;
-        $this->confirmar('Reprocesar CDR almacenado', XmlFiscal::numero($c).' · Se verificará el SHA-256 y se registrará el resultado del CDR guardado. Esta operación es local: no envía ni consulta SUNAT y conserva el diagnóstico original.', 'reprocesarCdr', 'Reprocesar localmente');
-    }
-
-    public function reprocesarCdr(): void
-    {
-        abort_if($this->reprocesarEnvioId === null, 403);
-        $envioId = $this->reprocesarEnvioId;
-        $this->reprocesarEnvioId = null;
-        try {
-            $c = app(EnviarComprobante::class)->reprocesarCdr($this->actor(), $this->comprobanteId, $envioId);
-            $this->notificar('CDR reprocesado localmente. Estado: '.$c->estado_sunat->value.'.', 'success', toast: false);
-        } catch (FalloSunat $error) {
-            $this->addError('facturacion', $error->getMessage());
-        }
     }
 
     public function render(): View

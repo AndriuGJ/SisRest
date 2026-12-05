@@ -20,14 +20,15 @@ class CalculoTributario
         /** @var Resultado $resultado */
         $resultado = ['lineas' => [], 'gravadas' => '0.00', 'exoneradas' => '0.00', 'inafectas' => '0.00', 'gratuitas' => '0.00', 'igv_gratuitas' => '0.00', 'impuestos' => '0.00', 'valor_venta' => '0.00', 'total' => '0.00', 'descuento' => '0.00'];
         $fuentes = [];
-        foreach ($cobro->detalles()->orderBy('id')->get() as $detalle) {
+        foreach ($cobro->detalles()->with('detallePedido.producto:id,codigo')->orderBy('id')->get() as $detalle) {
             if (bccomp($detalle->subtotal, '0', 2) === 0 && bccomp($detalle->total, '0', 2) === 0) {
                 continue; // Components already included in the paid combo root.
             }
-            $fuentes[] = ['id' => $detalle->id, 'descripcion' => $detalle->descripcion, 'cantidad' => $detalle->cantidad, 'subtotal' => $detalle->subtotal, 'total' => $detalle->total, 'unidad' => 'NIU'];
+            $codigoProducto = $detalle->detallePedido?->producto?->codigo ?? '';
+            $fuentes[] = ['id' => $detalle->id, 'codigo_producto' => mb_strlen($codigoProducto) <= 30 ? $codigoProducto : '', 'descripcion' => $detalle->descripcion, 'cantidad' => $detalle->cantidad, 'subtotal' => $detalle->subtotal, 'total' => $detalle->total, 'unidad' => 'NIU'];
         }
         if (bccomp($cobro->cargo_envio, '0', 2) > 0) {
-            $fuentes[] = ['id' => null, 'descripcion' => 'Servicio de delivery', 'cantidad' => '1.0000', 'subtotal' => $cobro->cargo_envio, 'total' => $cobro->cargo_envio, 'unidad' => 'ZZ'];
+            $fuentes[] = ['id' => null, 'codigo_producto' => 'DELIVERY', 'descripcion' => 'Servicio de delivery', 'cantidad' => '1.0000', 'subtotal' => $cobro->cargo_envio, 'total' => $cobro->cargo_envio, 'unidad' => 'ZZ'];
         }
         foreach ($fuentes as $fuente) {
             $gratis = bccomp($fuente['total'], '0', 2) === 0;
@@ -42,7 +43,7 @@ class CalculoTributario
             $impuesto = $gratis ? ReglasFiscales::redondear(bcmul($base, bcdiv($porcentaje, '100', 12), 12)) : bcsub($fuente['total'], $base, 2);
             $descuento = $gratis ? '0.00' : bcsub($original, $base, 2);
             $linea = [
-                'cobro_detalle_id' => $fuente['id'], 'codigo_producto' => $fuente['id'] ? 'COB-'.$fuente['id'] : 'DELIVERY',
+                'cobro_detalle_id' => $fuente['id'], 'codigo_producto' => $fuente['codigo_producto'],
                 'descripcion' => ReglasFiscales::texto($fuente['descripcion']), 'unidad_sunat' => $fuente['unidad'], 'cantidad' => $fuente['cantidad'],
                 'valor_unitario' => $gratis ? '0.000000' : ReglasFiscales::redondear(bcdiv($original, $fuente['cantidad'], 12), 6),
                 'precio_unitario' => $gratis ? '0.000000' : ReglasFiscales::redondear(bcdiv($fuente['total'], $fuente['cantidad'], 12), 6),

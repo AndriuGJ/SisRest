@@ -115,6 +115,23 @@ test('opening a table requires a live box occupies it once and records origin an
     $this->get(route('pos.pedido', $pedido))->assertOk()->assertSee('Mesa M01');
 });
 
+test('POS blocks its workspace without an open cash register and unlocks when a shift opens', function () {
+    $this->turno->update(['estado' => 'cerrada', 'cerrada_at' => now()]);
+
+    $this->get(route('pos.index'))->assertOk()->assertSee('Caja cerrada')
+        ->assertSee('Abrir caja')->assertSee(route('cajas.index'))->assertSeeHtml('inert aria-hidden="true"');
+    Livewire::test(Pos::class)
+        ->call('selectMesa', $this->mesa->id)->assertHasErrors('turnoId')
+        ->call('openForm', 'rapida')->assertHasErrors('turnoId')
+        ->call('openOrder')->assertHasErrors('turnoId')
+        ->assertSet('showOpen', false);
+    expect(Pedido::count())->toBe(0);
+
+    $this->turno->update(['estado' => 'abierta', 'cerrada_at' => null]);
+    Livewire::test(Pos::class)->assertDontSee('Caja cerrada')
+        ->call('selectMesa', $this->mesa->id)->assertHasNoErrors()->assertSet('showOpen', true);
+});
+
 test('closed boxes inactive tables and inactive rooms cannot open an attention', function () {
     $this->mesa->update(['activo' => false]);
     expect(fn () => abrirPedidoPos($this->actor, $this->turno, $this->mesa))->toThrow(ValidationException::class);

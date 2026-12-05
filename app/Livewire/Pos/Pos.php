@@ -12,6 +12,7 @@ use App\Services\Pos\AccesoPos;
 use App\Services\Pos\GestionPedidos;
 use App\Support\Alertas;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -67,6 +68,19 @@ class Pos extends Component
         return AccesoPos::usuario($actor);
     }
 
+    /** @return Builder<TurnoCaja> */
+    private function turnosAbiertos(): Builder
+    {
+        return TurnoCaja::where('estado', 'abierta')->whereHas('caja', fn ($query) => $query->where('activo', true));
+    }
+
+    private function exigirCajaAbierta(): void
+    {
+        if (! $this->turnosAbiertos()->exists()) {
+            throw ValidationException::withMessages(['turnoId' => 'Abre una caja para comenzar.']);
+        }
+    }
+
     public function mount(): void
     {
         $this->actor();
@@ -82,7 +96,8 @@ class Pos extends Component
 
     public function selectMesa(int $id): void
     {
-        $actor = $this->actor();
+        $this->actor();
+        $this->exigirCajaAbierta();
         $mesa = Mesa::with('salon')->where('activo', true)->whereHas('salon', fn ($q) => $q->where('activo', true))->findOrFail($id);
         $pedido = Pedido::where('mesa_id', $id)->whereNotIn('estado', ['cerrado', 'anulado'])->first();
         if ($pedido) {
@@ -100,6 +115,7 @@ class Pos extends Component
     public function cambiarPersonas(int $cambio): void
     {
         $this->actor();
+        $this->exigirCajaAbierta();
         abort_unless(in_array($cambio, [-1, 1], true), 403);
         $actual = ctype_digit($this->comensales) ? (int) $this->comensales : 1;
         $this->comensales = (string) max(1, min(65535, $actual + $cambio));
@@ -109,6 +125,7 @@ class Pos extends Component
     {
         $actor = $this->actor();
         Gate::forUser($actor)->authorize('pedidos.crear');
+        $this->exigirCajaAbierta();
         abort_unless(in_array($modalidad, ['mesa', 'rapida', 'delivery'], true), 403);
         if ($modalidad === 'mesa') {
             $mesa = Mesa::where('activo', true)->whereHas('salon', fn ($q) => $q->where('activo', true))->findOrFail($mesaId);
@@ -119,7 +136,7 @@ class Pos extends Component
         $this->mesaId = $modalidad === 'mesa' ? (string) $mesaId : '';
         $this->clave = (string) Str::uuid();
         $this->mozoId = (string) $actor->id;
-        $this->turnoId = (string) (TurnoCaja::where('estado', 'abierta')->whereHas('caja', fn ($q) => $q->where('activo', true))->orderByRaw('CASE WHEN usuario_id = ? THEN 0 ELSE 1 END', [$actor->id])->orderBy('id')->value('id') ?? '');
+        $this->turnoId = (string) ($this->turnosAbiertos()->orderByRaw('CASE WHEN usuario_id = ? THEN 0 ELSE 1 END', [$actor->id])->orderBy('id')->value('id') ?? '');
         $this->comensales = $this->observaciones = $this->destinatario = $this->telefono = $this->direccion = $this->referencia = '';
         $this->comensales = $modalidad === 'mesa' ? '1' : '';
         $this->costoEnvio = '0';
@@ -131,6 +148,7 @@ class Pos extends Component
     {
         $this->resetValidation();
         $this->mozoId = (string) $this->actor()->id;
+        $this->exigirCajaAbierta();
         if ($this->modalidad === 'mesa') {
             $this->validate(['comensales' => ['required', 'integer', 'between:1,65535']]);
         }
@@ -162,6 +180,6 @@ class Pos extends Component
         }
 
         return view('livewire.pos.pos', ['salones' => $salones, 'tarjetas' => $tarjetas, 'actor' => $actor, 'seleccionada' => collect($tarjetas)->firstWhere('id', (int) $this->mesaId),
-            'turnos' => TurnoCaja::with('caja')->where('estado', 'abierta')->whereHas('caja', fn ($q) => $q->where('activo', true))->orderBy('id')->get()]);
+            'turnos' => $this->turnosAbiertos()->with('caja')->orderBy('id')->get()]);
     }
 }

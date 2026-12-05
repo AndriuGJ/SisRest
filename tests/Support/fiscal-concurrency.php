@@ -6,7 +6,6 @@ use App\Models\Caja;
 use App\Models\CategoriaProducto;
 use App\Models\Cobro;
 use App\Models\Comprobante;
-use App\Models\ComprobanteEnvio;
 use App\Models\ConfiguracionFacturacion;
 use App\Models\Empresa;
 use App\Models\Impresora;
@@ -23,15 +22,14 @@ use App\Services\Facturacion\ConfigurarFacturacion;
 use App\Services\Facturacion\EmitirComprobante;
 use App\Services\Facturacion\EnviarComprobante;
 use App\Services\Facturacion\GestionResumenes;
-use App\Services\Facturacion\RespuestaSunat;
-use App\Services\Facturacion\TransporteSunat;
 use App\Services\Pos\ConfirmarPedido;
 use App\Services\Pos\GestionPedidos;
 use Database\Seeders\CatalogosSeeder;
 use Database\Seeders\ConfiguracionInicialSeeder;
 use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Support\Facades\Crypt;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -47,6 +45,9 @@ set_exception_handler(function (Throwable $e): void {
 if (! $app->environment('testing') || DB::getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'sisrest_test') {
     throw new RuntimeException('Usa APP_ENV=testing y la base MySQL desechable sisrest_test.');
 }
+$url = 'https://facturacion.example.test/api/';
+config(['services.facturacion.url' => $url, 'services.facturacion.entorno' => 'beta']);
+Http::preventStrayRequests();
 if (! Empresa::exists()) {
     (new CatalogosSeeder)->run();
     (new ConfiguracionInicialSeeder)->run();
@@ -56,33 +57,29 @@ if (($argv[1] ?? '') === 'worker') {
     [$modo,$id,$actorId,$serieId,$clave,$directorio,$indice] = array_slice($argv, 2);
     $actor = User::findOrFail((int) $actorId);
     $version = ConfigurarFacturacion::version(Empresa::firstOrFail(), ConfiguracionFacturacion::firstOrFail());
-    $app->instance(TransporteSunat::class, new class($directorio) extends TransporteSunat
-    {
-        public function __construct(private string $directorio) {}
-
-        public function enviar(ConfiguracionFacturacion $config, string $ruc, string $tipo, string $nombre, string $xml): RespuestaSunat
-        {
-            if (DB::transactionLevel() !== 0) {
-                throw new RuntimeException('SUNAT se llamó dentro de una transacción.');
+    Http::fake([$url => function (Request $solicitud) use ($directorio) {
+        if (DB::transactionLevel() !== 0) {
+            throw new RuntimeException('La API se llamó dentro de una transacción.');
+        }
+        $cabecera = $solicitud['cabecera'];
+        file_put_contents($directorio.'/requests', json_encode(['tipo' => $cabecera['tipo_comprobante']]).PHP_EOL, FILE_APPEND | LOCK_EX);
+        $limite = microtime(true) + 15;
+        while (! is_file($directorio.'/release')) {
+            if (microtime(true) > $limite) {
+                throw new RuntimeException('Transporte sin liberar.');
             }
-            file_put_contents($this->directorio.'/requests', json_encode(['nombre' => $nombre]).PHP_EOL, FILE_APPEND | LOCK_EX);
-            $limite = microtime(true) + 15;
-            while (! is_file($this->directorio.'/release')) {
-                if (microtime(true) > $limite) {
-                    throw new RuntimeException('Transporte sin liberar.');
-                }usleep(10000);
-            }
+            usleep(10000);
+        }
+        if ($cabecera['tipo_comprobante'] === 'RC') {
+            $nombre = $solicitud['emisor']['ruc'].'-RC-'.$cabecera['serie'].'-'.$cabecera['correlativo'];
 
-            return str_contains($nombre, '-RC-') || $nombre === 'consulta' ? new RespuestaSunat(ticket: 'T-'.basename($nombre)) : new RespuestaSunat(cdr: 'invalid-cdr-concurrency-fixture');
+            return Http::response([['estado' => 1, 'cod_error' => '', 'nombre_xml' => $nombre, 'ticket' => '1234567890123']]);
         }
 
-        public function consultarTicket(ConfiguracionFacturacion $config, string $ruc, string $ticket, string $entorno): RespuestaSunat
-        {
-            $this->enviar($config, $ruc, '03', 'consulta', '');
-
-            return new RespuestaSunat(pendiente: true, codigo: '98');
-        }
-    });
+        return $cabecera['tipo_comprobante'] === 'CS'
+            ? Http::response([['estado' => 2]])
+            : Http::response([], 503);
+    }]);
     file_put_contents($directorio.'/ready-'.$indice, '1');
     $limite = microtime(true) + 15;
     while (! is_file($directorio.'/go')) {
@@ -180,7 +177,6 @@ $configAntes = ConfiguracionFacturacion::firstOrFail()->getRawOriginal();
 $serieFiscal = null;
 $secuenciaAntes = DB::table('secuencias_resumen')->where('fecha', now('America/Lima')->toDateString())->where('entorno', 'beta')->first();
 $activityInicio = DB::table('activity_log')->max('id') ?? 0;
-$rutaCert = 'testing/fiscal-concurrency-'.$tag.'.enc';
 try {
     $actor = User::create(['name' => 'Prueba impresión', 'username' => 'fsc_'.$tag, 'password' => Str::random(40), 'activo' => true]);
     foreach (['pos.ver', 'pedidos.ver_todos', 'pedidos.crear', 'pedidos.editar', 'pedidos.enviar', 'cobros.crear', 'cajas.ver_propias', 'impresion.comandas', 'impresion.precuentas', 'impresion.reimprimir', 'impresoras.gestionar', 'comprobantes.ver', 'comprobantes.emitir', 'comprobantes.reenviar'] as $permiso) {
@@ -197,13 +193,8 @@ try {
     $producto = Producto::create(['codigo' => 'FSC-'.$tag, 'nombre' => 'Plato impresión', 'tipo' => 'plato', 'articulo_id' => $articulo->id, 'categoria_producto_id' => $categoria->id, 'area_preparacion_id' => $area->id, 'precio_venta' => '6', 'activo' => true, 'visible_pos' => true]);
     $caja = Caja::create(['codigo' => 'pr-'.$tag, 'nombre' => 'Caja impresión', 'impresora_id' => $cashPrinter->id]);
     $turno = TurnoCaja::create(['caja_id' => $caja->id, 'usuario_id' => $actor->id, 'abierta_at' => now(), 'fondo_inicial' => '100']);
-    $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
-    $csr = openssl_csr_new(['commonName' => 'SisRest CONCURRENCY TEST ONLY'], $key, ['digest_alg' => 'sha256']);
-    $cert = openssl_csr_sign($csr, null, $key, 1, ['digest_alg' => 'sha256']);
-    openssl_pkcs12_export($cert, $pfx, $key, 'test');
-    Storage::disk('local')->put($rutaCert, Crypt::encryptString($pfx));
     Empresa::first()->update(['ruc' => '20131312955', 'razon_social' => 'TEST CONCURRENCY', 'direccion' => 'TEST', 'ubigeo' => '150101', 'departamento' => 'LIMA', 'provincia' => 'LIMA', 'distrito' => 'LIMA']);
-    ConfiguracionFacturacion::first()->update(['modalidad_boletas_beta' => 'resumen_diario', 'habilitada' => true, 'entorno' => 'beta', 'usuario_sol' => 'TEST', 'clave_sol' => 'TEST', 'clave_certificado' => 'test', 'certificado_ruta' => $rutaCert, 'tasa_impuesto' => '18', 'vigente_desde' => now('America/Lima')->toDateString(), 'vigente_hasta' => null]);
+    ConfiguracionFacturacion::first()->update(['modalidad_boletas_beta' => 'resumen_diario', 'habilitada' => true, 'entorno' => 'beta', 'usuario_sol' => 'TEST', 'clave_sol' => 'TEST', 'tasa_impuesto' => '18', 'vigente_desde' => now('America/Lima')->toDateString(), 'vigente_hasta' => null]);
     do {
         $numeroSerie = 'B'.strtoupper(substr(Str::random(8), 0, 3));
     } while (SerieComprobante::where('serie', $numeroSerie)->exists());
@@ -229,14 +220,6 @@ try {
     if ($docs->count() !== 4 || $docs->pluck('correlativo')->all() !== [1, 2, 3, 4] || $serieFiscal->fresh()->ultimo_correlativo !== 4) {
         throw new RuntimeException('Se duplicó un cobro/correlativo o se perdió una asignación.');
     }
-    $enviados = competirFiscal('enviar', [$docs[0]->id, $docs[0]->id], $actor->id, $serieFiscal->id, $dir);
-    if ($enviados !== 1 || $docs[0]->envios()->count() !== 1 || $docs[0]->fresh()->estado_sunat->value !== 'enviado') {
-        throw new RuntimeException('El resumen del mismo documento se envió más de una vez o falló el transporte.');
-    }
-    $enviados = competirFiscal('enviar', [$docs[1]->id, $docs[2]->id], $actor->id, $serieFiscal->id, $dir);
-    if ($enviados !== 2 || ComprobanteEnvio::whereIn('comprobante_id', $docs->pluck('id'))->pluck('xml_nombre')->unique()->count() !== 3) {
-        throw new RuntimeException('Se duplicó un resumen diario.');
-    }
     competirFiscal('emitir', array_slice($cobrosFiscales, 4, 3), $actor->id, $serieFiscal->id, $dir);
     $extras = Comprobante::whereIn('cobro_id', array_slice($cobrosFiscales, 4, 3))->orderBy('id')->get();
     competirFiscal('resumen_generar', [$docs[3]->id, $docs[3]->id], $actor->id, $serieFiscal->id, $dir, true);
@@ -246,7 +229,7 @@ try {
     }
     competirFiscal('resumen_generar', [$extras[0]->id, $extras[1]->id], $actor->id, $serieFiscal->id, $dir);
     competirFiscal('resumen_conflicto', [$extras[2]->id, $extras[2]->id], $actor->id, $serieFiscal->id, $dir);
-    if ($extras[2]->resumenesDetalles()->count() !== 1 || ResumenDiario::where('usuario_id', $actor->id)->pluck('nombre')->unique()->count() !== 7) {
+    if ($extras[2]->resumenesDetalles()->count() !== 1 || ResumenDiario::where('usuario_id', $actor->id)->pluck('nombre')->unique()->count() !== 4) {
         throw new RuntimeException('Se duplicó una reserva o la secuencia concurrente de resúmenes.');
     }
     $r = ResumenDiario::findOrFail($reserva->resumen_diario_id);
@@ -266,7 +249,7 @@ try {
     if (competirFiscal('enviar', [$individual->id, $individual->id], $actor->id, $serieFiscal->id, $dir) !== 1 || $individual->envios()->count() !== 1 || $individual->fresh()->estado_sunat->value !== 'desconocido' || $individual->resumenActivo()->exists()) {
         throw new RuntimeException('La boleta individual repitió el envío o se desvió a un resumen ante una respuesta no verificable.');
     }
-    echo json_encode(['result' => 'passed', 'checks' => ['same charge and different UUIDs', 'same charge and repeated UUID', 'shared series numbering', 'same summary sent once', 'unique concurrent summary numbers', 'SUNAT outside database transactions', 'grouped RC generation idempotency', 'different RC sequences and competing memberships', 'grouped RC sent once', 'ticket consultation claimed once', 'individual boleta sent once despite uncertain CDR', 'one automatic job per concurrent emission']], JSON_THROW_ON_ERROR).PHP_EOL;
+    echo json_encode(['result' => 'passed', 'checks' => ['same charge and different UUIDs', 'same charge and repeated UUID', 'shared series numbering', 'SUNAT outside database transactions', 'grouped RC generation idempotency', 'different RC sequences and competing memberships', 'grouped RC sent once', 'ticket consultation claimed once', 'individual boleta sent once despite uncertain CDR', 'one automatic job per concurrent emission']], JSON_THROW_ON_ERROR).PHP_EOL;
 } finally {
     $idsCobro = DB::table('cobros')->whereIn('pedido_id', $pedidos)->pluck('id');
     $docs = Comprobante::whereIn('cobro_id', $idsCobro)->get();
@@ -298,7 +281,6 @@ try {
     } else {
         $filtro->delete();
     }
-    Storage::disk('local')->delete($rutaCert);
 
     $jobs = DB::table('trabajos_impresion')->whereIn('pedido_id', $pedidos);
     (clone $jobs)->whereNotNull('reimpresion_de_id')->delete();

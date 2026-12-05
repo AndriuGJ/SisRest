@@ -42,13 +42,7 @@ La operación es idempotente y genérica, sin depender de un ticket concreto. El
 
 La consulta de un registro unitario vinculado sigue delegándose al servicio compatible original y su proyección se sincroniza. Los envíos unitarios compatibles que se produzcan también se incorporan al módulo; la interfaz de boletas con modalidad resumen diario orienta a la selección agrupada. Una boleta ya reservada en un RC agrupado no puede volver a enviarse por la antigua vía individual.
 
-Si se necesita repetir solo la incorporación local:
-
-```bash
-php artisan facturacion:importar-resumenes
-```
-
-No realiza envíos ni consultas remotas. Si una identidad histórica es inconsistente, detiene su incorporación para revisión, conservando los datos originales. Nunca rebaja ni reinicia las secuencias utilizadas.
+La incorporación durante la migración no realiza envíos ni consultas remotas. Si una identidad histórica es inconsistente, se detiene para revisión y conserva los datos originales y las secuencias utilizadas.
 
 ## Migraciones y actualización
 

@@ -34,12 +34,12 @@ class ImportarResumenesHistoricos
             }
             $e = ComprobanteEnvio::with('comprobante')->findOrFail($envioId);
             $c = $e->comprobante;
-            if (! preg_match('/^(\d{11})-RC-(\d{8})-([1-9]\d{0,4})$/D', $e->xml_nombre ?? '', $m) || XmlFiscal::dato($c, 'tipo') !== '03') {
+            if (! preg_match('/^(\d{11})-RC-(\d{8})-([1-9]\d{0,4})$/D', $e->xml_nombre ?? '', $m) || IdentidadComprobante::dato($c, 'tipo') !== '03') {
                 return null;
             }
             $fecha = CarbonImmutable::createFromFormat('!Ymd', $m[2]);
             ReglasFiscales::exigir($fecha !== null && $fecha->format('Ymd') === $m[2] && $m[1] === ($c->emisor['ruc'] ?? null), 'El resumen unitario histórico requiere revisión de su identidad. No se modificó el original.');
-            $entorno = XmlFiscal::dato($c, 'entorno');
+            $entorno = IdentidadComprobante::dato($c, 'entorno');
             ReglasFiscales::exigir(in_array($entorno, ['beta', 'produccion'], true), 'Entorno histórico inválido.');
             $r = ResumenDiario::where('envio_historico_id', $e->id)->lockForUpdate()->first();
             $datos = [
@@ -62,7 +62,7 @@ class ImportarResumenesHistoricos
                 'entorno' => $entorno, 'nombre' => $e->xml_nombre, 'correlativo' => (int) $m[3], 'fecha_emision' => $c->fecha_emision,
                 'fecha_generacion' => $fecha, 'moneda' => $c->moneda, 'total' => $c->total, 'emisor' => $c->emisor,
             ]);
-            $r->detalles()->create(['comprobante_id' => $c->id, 'comprobante_activo_id' => $c->id, 'linea' => 1, 'numero_fiscal' => XmlFiscal::numeroFiscal($c)]);
+            $r->detalles()->create(['comprobante_id' => $c->id, 'comprobante_activo_id' => $c->id, 'linea' => 1, 'numero_fiscal' => IdentidadComprobante::numeroFiscal($c)]);
             $r->eventos()->create(['usuario_id' => $e->usuario_id, 'operacion' => 'vinculacion_historica', 'estado' => $e->estado->value, 'mensaje' => 'Registro unitario vinculado sin modificar documentos, ticket ni estado de origen.', 'created_at' => now()]);
             // Never lower or restart a sequence already used by the compatible sender.
             $fila = DB::table('secuencias_resumen')->where('entorno', $entorno)->where('fecha', $fecha->toDateString())->lockForUpdate()->first();

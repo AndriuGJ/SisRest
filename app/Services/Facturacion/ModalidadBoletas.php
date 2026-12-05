@@ -19,7 +19,7 @@ final class ModalidadBoletas
     public static function de(Comprobante $c): string
     {
         // Never redirect an older pending or signed boleta to another fiscal operation.
-        $modo = XmlFiscal::dato($c, 'tipo') === '03' ? (XmlFiscal::dato($c, 'modalidad_envio') ?: 'resumen_diario') : 'individual';
+        $modo = IdentidadComprobante::dato($c, 'tipo') === '03' ? (IdentidadComprobante::dato($c, 'modalidad_envio') ?: 'resumen_diario') : 'individual';
         ReglasFiscales::exigir(in_array($modo, ['individual', 'resumen_diario'], true), 'La modalidad guardada del comprobante requiere revisión.');
 
         return $modo;

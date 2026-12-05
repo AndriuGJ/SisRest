@@ -14,6 +14,11 @@ return [
     |
     */
 
+    'facturacion' => [
+        'url' => env('FACTURACION_API_URL'),
+        'entorno' => env('FACTURACION_API_ENTORNO', 'beta'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

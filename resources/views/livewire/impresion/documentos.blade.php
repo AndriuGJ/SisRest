@@ -2,7 +2,7 @@
     <header class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <flux:heading level="1" size="xl">{{ $comprobante ? 'Imprimir comprobante electrónico' : ($cobro ? 'Imprimir ticket de cobro' : 'Comandas y precuenta') }}</flux:heading>
-            <flux:text class="mt-1">{{ $comprobante ? \App\Services\Facturacion\XmlFiscal::numero($comprobante) : ($cobro?->folio() ?? $pedido->folio()) }} · {{ $pedido->mesa_codigo ? 'Mesa '.$pedido->mesa_codigo : ($pedido->modalidad->value === 'delivery' ? 'Delivery' : 'Para llevar') }}</flux:text>
+            <flux:text class="mt-1">{{ $comprobante ? \App\Services\Facturacion\IdentidadComprobante::numero($comprobante) : ($cobro?->folio() ?? $pedido->folio()) }} · {{ $pedido->mesa_codigo ? 'Mesa '.$pedido->mesa_codigo : ($pedido->modalidad->value === 'delivery' ? 'Delivery' : 'Para llevar') }}</flux:text>
         </div>
         <div class="flex flex-wrap gap-2">
             <flux:button variant="filled" color="cyan" wire:click="refreshStatus" icon="arrow-path" aria-label="Actualizar estado de impresión">Actualizar estado</flux:button>

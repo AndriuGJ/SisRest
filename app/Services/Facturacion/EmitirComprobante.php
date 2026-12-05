@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Services\Configuracion\IdentidadVisual;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use NumberFormatter;
 
@@ -62,11 +61,11 @@ class EmitirComprobante
             ReglasFiscales::exigir($receptor['tipo'] !== '6' || ReglasFiscales::ruc($receptor['numero']), 'El RUC del cliente no es válido.', 'numero');
             ReglasFiscales::exigir($receptor['tipo'] !== '1' || (bool) preg_match('/^\d{8}$/', $receptor['numero']), 'El DNI debe tener 8 dígitos.', 'numero');
             ReglasFiscales::exigir($receptor['tipo'] !== '0' || ($tipo === '03' && bccomp($cobro->total, '700', 2) <= 0), 'Para importes superiores a S/ 700 identifica al cliente con DNI o RUC.');
-            $pem = app(CertificadoFiscal::class)->cargar($config);
+
             $tasa = $config->tasa_impuesto;
             ReglasFiscales::exigir($tasa !== null, 'Configura la tasa tributaria.');
 
-            //CALCULO TRIBUTARIO
+            // CALCULO TRIBUTARIO
 
             $calculo = app(CalculoTributario::class)->calcular($cobro, $tasa, $afectaciones);
             $letras = (new NumberFormatter('es_PE', NumberFormatter::SPELLOUT))->format((int) explode('.', $cobro->total)[0]);
@@ -74,6 +73,7 @@ class EmitirComprobante
             $modalidad = $tipo === '03' ? ModalidadBoletas::configurada($config) : 'individual';
             $snapshot = ['modalidad_envio' => $modalidad, 'correlativo_xml' => str_pad((string) ($serie->ultimo_correlativo + 1), 8, '0', STR_PAD_LEFT), 'tipo' => $tipo, 'serie' => $serie->serie, 'entorno' => $config->entorno->value, 'tasa' => $config->tasa_impuesto,
                 'tipografia' => app(IdentidadVisual::class)->tipografia(), 'fecha_hora' => $fecha->toIso8601String(), 'leyenda' => 'SON '.mb_strtoupper($letras).' CON '.explode('.', $cobro->total)[1].'/100 SOLES'];
+            $snapshot['proveedor'] = 'api';
             foreach (['gravadas', 'exoneradas', 'inafectas', 'igv_gratuitas'] as $campo) {
                 $snapshot[$campo] = $calculo[$campo];
             }
@@ -89,16 +89,9 @@ class EmitirComprobante
                 $c->detalles()->create($linea);
             }
 
-            //FIRMA EL XML
-            
-            $xmlService = app(XmlFiscal::class);
-            $xml = $xmlService->firmar($xmlService->factura($c), $pem);
-            // UUID path: retries never overwrite an already committed document.
-            $ruta = 'comprobantes/'.$config->entorno->value.'/'.$clave.'/'.XmlFiscal::nombre($c).'.xml';
-            ReglasFiscales::exigir(Storage::disk('local')->put($ruta, $xml) === true, 'No se pudo guardar el XML firmado.');
-            $c->update(['xml_ruta' => $ruta, 'hash_documento' => $xmlService->hash($xml), 'configuracion_tributaria' => [...$snapshot, 'xml_sha256' => hash('sha256', $xml)]]);
+            app(DatosApiFacturacion::class)->venta($c, $config);
             $serie->update(['ultimo_correlativo' => $c->correlativo]);
-            activity()->causedBy($actor)->performedOn($c)->withProperties(['numero' => XmlFiscal::numero($c), 'entorno' => $config->entorno->value, 'cobro' => $cobroId])->log('Comprobante emitido y firmado');
+            activity()->causedBy($actor)->performedOn($c)->withProperties(['numero' => IdentidadComprobante::numero($c), 'entorno' => $config->entorno->value, 'cobro' => $cobroId])->log('Comprobante registrado para emisión por API');
 
             app(ProgramarEnvioSunat::class)->encolar($actor, $c->id);
 
@@ -108,6 +101,7 @@ class EmitirComprobante
 
     public static function configurada(Empresa $empresa, ConfiguracionFacturacion $config, CarbonImmutable $fecha): void
     {
+        ReglasFiscales::exigir(ApiFacturacion::habilitadaPara($config->entorno->value), 'Configura la API de facturación para el entorno seleccionado.');
         ReglasFiscales::exigir($config->habilitada, 'Habilita la facturación en Configuración del sistema.');
         foreach (['ruc', 'razon_social', 'direccion', 'ubigeo', 'departamento', 'provincia', 'distrito'] as $campo) {
             ReglasFiscales::exigir(is_string($empresa->$campo) && trim($empresa->$campo) !== '', 'Completa los datos fiscales y la dirección de la empresa.');

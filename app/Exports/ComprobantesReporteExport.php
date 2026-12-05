@@ -2,7 +2,7 @@
 
 namespace App\Exports;
 
-use App\Services\Facturacion\XmlFiscal;
+use App\Services\Facturacion\IdentidadComprobante;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
@@ -15,13 +15,7 @@ use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ComprobantesReporteExport extends DefaultValueBinder implements
-    FromArray,
-    WithStyles,
-    WithTitle,
-    WithColumnWidths,
-    WithCustomValueBinder,
-    WithStrictNullComparison
+class ComprobantesReporteExport extends DefaultValueBinder implements FromArray, WithColumnWidths, WithCustomValueBinder, WithStrictNullComparison, WithStyles, WithTitle
 {
     public function __construct(
         private array $datos
@@ -39,25 +33,25 @@ class ComprobantesReporteExport extends DefaultValueBinder implements
             [
                 'RUC: '.(
                     $this->datos['empresa']?->ruc ?? '—'
-                )
+                ),
             ],
 
             ['Período: '.$this->datos['periodo']],
 
             [
                 'Tipo: '.$this->datos['tipoNombre']
-                .' | Estado: '.$this->datos['estadoNombre']
+                .' | Estado: '.$this->datos['estadoNombre'],
             ],
 
             [
                 'SUNAT: '.$this->datos['sunatNombre']
                 .' | Entorno: '.$this->datos['entornoNombre']
-                .' | Búsqueda: '.$this->datos['buscar']
+                .' | Búsqueda: '.$this->datos['buscar'],
             ],
 
             [
                 'Generado por: '.$this->datos['usuario']
-                .' | '.$this->datos['fechaEmision']
+                .' | '.$this->datos['fechaEmision'],
             ],
 
             [null],
@@ -102,7 +96,7 @@ class ComprobantesReporteExport extends DefaultValueBinder implements
         ];
 
         foreach ($this->datos['comprobantes'] as $comprobante) {
-            $codigoTipo = XmlFiscal::dato(
+            $codigoTipo = IdentidadComprobante::dato(
                 $comprobante,
                 'tipo'
             );
@@ -120,7 +114,7 @@ class ComprobantesReporteExport extends DefaultValueBinder implements
 
                 $tipoNombre,
 
-                XmlFiscal::numero($comprobante),
+                IdentidadComprobante::numero($comprobante),
 
                 $comprobante->receptor['nombre']
                     ?? 'Sin nombre',

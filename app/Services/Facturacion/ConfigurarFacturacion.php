@@ -11,12 +11,9 @@ use App\Models\SerieComprobante;
 use App\Models\TipoComprobante;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class ConfigurarFacturacion
@@ -42,10 +39,10 @@ class ConfigurarFacturacion
      * @param  array<string,string>  $empresaDatos
      * @param  array<string,string|bool>  $facturacion
      */
-    public function guardar(User $actor, string $version, array $empresaDatos, array $facturacion, ?string $pfx): void
+    public function guardar(User $actor, string $version, array $empresaDatos, array $facturacion): void
     {
         self::autorizar($actor);
-        DB::transaction(function () use ($actor, $version, $empresaDatos, $facturacion, $pfx): void {
+        DB::transaction(function () use ($actor, $version, $empresaDatos, $facturacion): void {
             $empresa = Empresa::where('singleton', 1)->lockForUpdate()->firstOrFail();
             $config = ConfiguracionFacturacion::where('empresa_id', $empresa->id)->lockForUpdate()->firstOrFail();
             self::autorizar($actor);
@@ -67,7 +64,7 @@ class ConfigurarFacturacion
                 'tasa_impuesto' => ['nullable', 'numeric', 'gt:0', 'max:100', 'decimal:0,4'],
                 'vigente_desde' => ['nullable', 'date_format:Y-m-d'], 'vigente_hasta' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:vigente_desde'],
                 'usuario_sol' => ['nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9]+$/'], 'clave_sol' => ['nullable', 'string', 'max:200'],
-                'clave_certificado' => ['nullable', 'string', 'max:200'], 'confirmarProduccion' => ['required', 'boolean'],
+                'confirmarProduccion' => ['required', 'boolean'],
             ])->validate();
             $beta = $f['modalidad_boletas_beta'] ?? $config->modalidad_boletas_beta;
             $produccion = $f['modalidad_boletas_produccion'] ?? $config->modalidad_boletas_produccion;
@@ -80,26 +77,18 @@ class ConfigurarFacturacion
             }
             $cambioEntorno = $f['entorno'] !== $config->entorno->value;
             if ($cambioEntorno) {
-                ReglasFiscales::exigir($pfx !== null && $f['usuario_sol'] !== '' && $f['clave_sol'] !== '', 'Al cambiar de entorno carga el certificado y las credenciales correspondientes.');
+                ReglasFiscales::exigir($f['usuario_sol'] !== '' && $f['clave_sol'] !== '', 'Al cambiar de entorno ingresa sus credenciales SOL.');
                 $config->fill(['usuario_sol' => null, 'clave_sol' => null, 'clave_certificado' => null, 'certificado_ruta' => null]);
             }
             $empresa->fill($e)->save();
             $config->fill(['habilitada' => $f['habilitada'], 'entorno' => $f['entorno'], 'tasa_impuesto' => $f['tasa_impuesto'] ?: null, 'vigente_desde' => $f['vigente_desde'] ?: null, 'vigente_hasta' => $f['vigente_hasta'] ?: null]);
-            foreach (['usuario_sol', 'clave_sol', 'clave_certificado'] as $secreto) {
+            foreach (['usuario_sol', 'clave_sol'] as $secreto) {
                 if ($f[$secreto] !== '') {
                     $config->$secreto = $f[$secreto];
                 }
             }
-            if ($pfx !== null) {
-                app(CertificadoFiscal::class)->pem($pfx, (string) $f['clave_certificado']);
-                $ruta = 'certificados/'.Str::uuid().'.enc';
-                ReglasFiscales::exigir(Storage::disk('local')->put($ruta, Crypt::encryptString($pfx)) === true, 'No se pudo guardar el certificado.');
-                $config->certificado_ruta = $ruta;
-                $config->clave_certificado = (string) $f['clave_certificado'];
-            }
             if ($config->habilitada) {
                 EmitirComprobante::configurada($empresa, $config, CarbonImmutable::now('America/Lima'));
-                app(CertificadoFiscal::class)->cargar($config);
             }
             $config->save();
             activity()->causedBy($actor)->performedOn($empresa)->withProperties(['entorno' => $config->entorno->value])->log('Configuración fiscal actualizada');

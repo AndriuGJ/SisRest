@@ -14,15 +14,12 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 #[Title('Facturación')]
 class ConfiguracionFiscal extends Component
 {
     use ConAlertas;
-    use WithFileUploads;
 
     /** @var array<string,string> */
     public array $empresaDatos = [];
@@ -32,8 +29,6 @@ class ConfiguracionFiscal extends Component
 
     #[Locked]
     public string $version = '';
-
-    public ?TemporaryUploadedFile $certificado = null;
 
     public string $serieEntorno = 'beta';
 
@@ -65,21 +60,18 @@ class ConfiguracionFiscal extends Component
         foreach (['ruc', 'razon_social', 'nombre_comercial', 'direccion', 'ubigeo', 'departamento', 'provincia', 'distrito', 'telefono', 'correo'] as $campo) {
             $this->empresaDatos[$campo] = (string) ($e->$campo ?? '');
         }
-        $this->facturacion = ['modalidad_boletas_beta' => $c->modalidad_boletas_beta, 'modalidad_boletas_produccion' => $c->modalidad_boletas_produccion, 'individual_produccion_confirmada' => $c->individual_produccion_confirmada, 'habilitada' => $c->habilitada, 'entorno' => $c->entorno->value, 'tasa_impuesto' => $c->tasa_impuesto ?? '', 'vigente_desde' => $c->vigente_desde?->toDateString() ?? '', 'vigente_hasta' => $c->vigente_hasta?->toDateString() ?? '', 'usuario_sol' => '', 'clave_sol' => '', 'clave_certificado' => '', 'confirmarProduccion' => false];
+        $this->facturacion = ['modalidad_boletas_beta' => $c->modalidad_boletas_beta, 'modalidad_boletas_produccion' => $c->modalidad_boletas_produccion, 'individual_produccion_confirmada' => $c->individual_produccion_confirmada, 'habilitada' => $c->habilitada, 'entorno' => $c->entorno->value, 'tasa_impuesto' => $c->tasa_impuesto ?? '', 'vigente_desde' => $c->vigente_desde?->toDateString() ?? '', 'vigente_hasta' => $c->vigente_hasta?->toDateString() ?? '', 'usuario_sol' => '', 'clave_sol' => '', 'confirmarProduccion' => false];
         $this->version = ConfigurarFacturacion::version($e, $c);
-        $this->certificado = null;
     }
 
     public function guardar(): void
     {
         $actor = $this->actor();
-        $this->validate(['certificado' => ['nullable', 'file', 'max:1024']]);
-        $pfx = $this->certificado?->get();
         try {
-            app(ConfigurarFacturacion::class)->guardar($actor, $this->version, $this->empresaDatos, $this->facturacion, is_string($pfx) ? $pfx : null);
+            app(ConfigurarFacturacion::class)->guardar($actor, $this->version, $this->empresaDatos, $this->facturacion);
         } finally {
             // Never persist credentials in subsequent Livewire snapshots or error renders.
-            foreach (['usuario_sol', 'clave_sol', 'clave_certificado'] as $campo) {
+            foreach (['usuario_sol', 'clave_sol'] as $campo) {
                 $this->facturacion[$campo] = '';
             }
         }

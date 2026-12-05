@@ -201,7 +201,7 @@
                                     $tipos[$tipoCodigo] ??
                                     ($comprobante->serie?->tipoComprobante?->nombre ?? 'Comprobante');
 
-                                $numero = \App\Services\Facturacion\XmlFiscal::numero($comprobante);
+                                $numero = \App\Services\Facturacion\IdentidadComprobante::numero($comprobante);
                             @endphp
 
                             <tr wire:key="reporte-comprobante-{{ $comprobante->id }}">

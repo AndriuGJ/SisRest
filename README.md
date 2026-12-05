@@ -500,49 +500,15 @@ La emisión habitual se integra en **POS → Cobrar → Revisar y cobrar**. El d
 
 ### Puesta en marcha
 
-1. Actualizar el código de `codex/base-restaurante`, ejecutar `composer install`, `php artisan migrate` y `npm ci && npm run build`. PHP necesita `bcmath`, `intl`, `openssl`, `soap`, `dom` y `zip`, además de las extensiones habituales de Laravel. Greenter Lite y Bacon QR Code ya están en Composer; no se requiere wkhtmltopdf.
-2. Completar RUC, razón social, dirección fiscal, ubigeo, departamento, provincia y distrito. Los precios siguen siendo finales, en soles y con impuestos incluidos.
-3. Elegir **beta**, definir la tasa total de IGV/IPM y su vigencia según el régimen del negocio. No se supone que todos los restaurantes califican para una tasa reducida. Se admiten operaciones gravadas, exoneradas e inafectas; la afectación se confirma por línea al emitir. Las tasas especiales con fecha de término pueden limitarse con “Vigente hasta”.
-4. Cargar certificado **PFX/P12** con clave privada y su contraseña, usuario SOL secundario **sin anteponer el RUC** y clave SOL del entorno. Configurar emisión electrónica y certificado en SUNAT según corresponda. El servidor requiere conexión a Internet para enviar/consultar; generar PDF e imprimir en LAN no envían a SUNAT.
-5. Activar las series **B001/F001 de beta**, inicialmente inactivas. Las series de producción se crean aparte. Una serie nueva permite indicar el último correlativo ya usado en otro sistema; ese número no se puede reducir ni editar después desde la pantalla.
-6. Para producción, volver a cargar certificado y credenciales del entorno, crear/activar sus series y confirmar expresamente la emisión real. No se reutilizan silenciosamente los secretos de beta.
+1. Configura `FACTURACION_API_URL` con el endpoint HTTPS del proveedor y `FACTURACION_API_ENTORNO` con `beta` o `produccion`, según el entorno que vas a usar.
+2. Completa los datos fiscales en **Empresa**. El proveedor identifica el entorno por el emisor registrado, así que usa su emisor Beta para las pruebas.
+3. En **Facturación**, selecciona el mismo entorno, define la tasa y vigencia, ingresa las credenciales SOL y activa las series correspondientes. Producción requiere confirmar la emisión real.
 
-El certificado se valida con OpenSSL, se cifra con la clave de Laravel y se guarda en el disco privado `local`; las credenciales usan casts cifrados. Los secretos guardados nunca se precargan en Livewire ni se incluyen en auditoría. Los campos nuevos en blanco conservan los secretos actuales. Una configuración modificada en otra sesión exige recargarla. No se puede cambiar el RUC después de emitir documentos ni modificar configuración durante un envío/consulta en proceso.
+SisRest registra el cobro y envía un JSON. La API firma el comprobante, lo envía a SUNAT y conserva el XML y el CDR. SisRest guarda las referencias devueltas y genera localmente el PDF y el ticket. El envío individual usa una cola con un intento reservado por comprobante.
 
-### Emisión
+En **Facturación → Resúmenes diarios**, agrupa boletas del mismo emisor y fecha. El envío `RC` devuelve un ticket que se conserva para consultar `CS`. Una consulta pendiente o fallida conserva el ticket y permite consultar otra vez. Un resultado incierto de envío requiere conciliación antes de emitir un nuevo documento.
 
-- Exige un cobro confirmado, pagos aplicados que cuadren, permisos y acceso al pedido/turno de origen; no requiere reabrir su caja. No altera cobros, pagos, movimientos de caja ni existencias.
-- **Factura:** cliente con RUC válido, razón social y dirección. **Boleta:** admite DNI/RUC o cliente sin documento cuando el total no supera S/ 700. Se controla el umbral en servidor.
-- Los productos, cantidades, descuentos y cargo de delivery se toman del cobro. Los componentes de un combo no vuelven a facturarse. Los descuentos se expresan por línea; el impuesto se extrae del precio final mediante BCMath.
-- Una línea gratuita requiere escoger una afectación de transferencia gratuita: no se deduce del motivo de cumpleaños o cortesía. Conserva valor referencial y, cuando corresponde, impuesto de la transferencia separado del importe que paga el cliente.
-- SweetAlert2 confirma la emisión. La configuración revisada se comprueba otra vez dentro de la transacción. Cada cobro tiene como máximo un comprobante por entorno; UUID, bloqueo de serie e índices únicos evitan duplicados y pérdida de correlativos.
-- Firma y XML quedan guardados antes de habilitar el envío. Emisor, receptor, tasa, fecha, serie, totales, líneas y hash se conservan como datos históricos. Cambiar luego el catálogo o la empresa no reescribe el documento.
-- Beta y producción tienen series, correlativos, archivos y vínculo al cobro independientes. Un ensayo beta no bloquea la emisión real del mismo cobro; ambos quedan identificados por entorno.
-
-### SUNAT y recuperación
-
-- **Factura:** envío del XML firmado mediante `sendBill`, conservando el CDR. **Boleta:** esta primera versión prepara un resumen diario de **una boleta por resumen**, con secuencia independiente por día/entorno; `sendSummary` devuelve ticket y `getStatus` recupera el CDR. No se simula aceptación por el solo hecho de obtener ticket.
-- El resumen completa los campos que no trae la plantilla instalada de Greenter, como la tasa, nombre del receptor e impuesto de transferencias gratuitas. La modificación se hace **antes de firmar**, sin tocar `vendor`.
-- El transporte usa endpoints oficiales fijos, verificación TLS, límites de conexión/lectura y trazas desactivadas. La llamada de red ocurre después de confirmar la transacción que registra el intento. No se exponen mensajes internos que pudieran contener credenciales.
-- Estados: pendiente, enviado, aceptado, observado (aceptado con observaciones), rechazado y desconocido. Se verifica ZIP, tamaño, emisor y referencia del CDR antes de aceptar. Las constancias se conservan junto al intento.
-- Un envío repetido conserva el intento existente y no vuelve a ejecutar SOAP. Si falta una respuesta verificable, queda **desconocido**. Una factura de producción puede consultar su CDR; una boleta con ticket puede volver a consultar su procesamiento. La consulta respeta el mismo ámbito de acceso, incluido el cajero responsable.
-- Si un proceso se interrumpe, entrar al comprobante o pulsar **Actualizar** libera su estado en curso después de dos minutos y lo marca sin respuesta confirmada. No reenvía automáticamente. Una boleta sin ticket o una factura beta sin CDR requieren conciliación manual; esta entrega no incluye reenvío forzado, rectificación de XML emitido ni conciliación manual que cambie estados sin constancia.
-- Se comprueba el plazo de envío de factura (3 días calendario siguientes) y resumen de boletas (7); si venció, se bloquea el envío y se solicita revisar la regularización.
-
-### Archivos e impresión
-
-- PDF A4, XML firmado, CDR y XML del resumen se descargan por rutas autenticadas y autorización del cobro de origen; no por enlaces públicos al almacenamiento.
-- PDF y ESC/POS incluyen identificación, importes, leyenda, hash y QR. Beta lleva marca visible de prueba sin validez tributaria. El PDF se genera localmente con DomPDF, sin cargar recursos remotos.
-- La impresión fiscal reutiliza vista previa, confirmación, impresora de caja, 58/80 mm, historial, control de duplicados y copias con motivo. Usa `impresion.tickets` más `comprobantes.ver`; una copia exige además `impresion.reimprimir`.
-- Emitir/imprimir no cambia la respuesta de SUNAT ni genera otro cobro. Los tickets internos se conservan como documentos distintos de boletas/facturas.
-
-### Alcance y comprobación
-
-Esta entrega cubre boleta y factura al contado, en PEN, desde cobros ya confirmados. No incluye notas de crédito/débito, bajas, contingencia, anticipos, detracciones, percepciones, retenciones, ISC ni ICBPER. Un cobro con devolución confirmada no puede originar un nuevo comprobante por su importe original; una devolución posterior tampoco modifica un comprobante ya emitido. Su regularización mediante nota de crédito corresponde a la siguiente etapa.
-
-Se probaron firma real con un certificado efímero de prueba, cálculo decimal, idempotencia, seguridad, CDR simulado, PDF, XML, impresión ESC/POS con QR contra receptor TCP, Livewire/navegador y concurrencia MySQL. **No se envió a SUNAT ni se certificó emisión real con credenciales del negocio.** La prueba física de la impresora y la validación con certificado/SOL reales quedan para la instalación.
-
-Referencias: [Greenter: uso y resúmenes](https://greenter.dev/usage/), [boletas y resúmenes SUNAT](https://cpe.sunat.gob.pe/tipos_de_comprobantes/boleta), [guías y reglas SUNAT](https://cpe.sunat.gob.pe/guias-y-manuales), [IGV general](https://emprender.sunat.gob.pe/principales-impuestos/impuesto-general-las-ventas-igv/impuesto-general-las-ventas), [tasa especial para restaurantes](https://orientacion.sunat.gob.pe/reduccion-del-igv-para-restaurantes-hoteles-y-alojamiento-turisticos-1).
+El flujo cubre ventas al contado en soles. Los descuentos, cortesías y otros tipos de documento requieren validar el formato con el proveedor. Los archivos locales de comprobantes históricos se pueden seguir descargando desde sus rutas autenticadas.
 
 ## Requisitos
 
@@ -639,14 +605,13 @@ Solo en local/testing. Crea arroz, pollo, huevo, chaufa, gaseosa, un combo y un 
 | --- | --- |
 | spatie/laravel-permission | Roles y permisos |
 | spatie/laravel-activitylog | Auditoría |
-| greenter/lite | XML, firma y comunicación de facturación |
 | mike42/escpos-php | ESC/POS por red |
 | maatwebsite/excel | Exportación Excel |
 | barryvdh/laravel-dompdf | Reportes PDF |
 | chart.js | Gráficos |
 | sweetalert2 | Alertas y confirmaciones reutilizables |
 
-Greenter Lite evita exigir wkhtmltopdf. Los PDF de reportes se generarán con DomPDF; los tickets internos ya usan ESC/POS; la representación de comprobantes tributarios usa DomPDF y Bacon QR Code; Greenter genera y firma el XML.
+Los PDF usan DomPDF, los códigos QR usan Bacon QR Code y los tickets operativos se imprimen por ESC/POS.
 
 Chart.js está disponible en `resources/js/charts.js` para importar desde los futuros widgets y empaquetarse localmente.
 

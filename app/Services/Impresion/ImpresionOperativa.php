@@ -6,12 +6,14 @@ use App\Enums\EstadoTrabajoImpresion;
 use App\Exceptions\FalloImpresion;
 use App\Models\AreaPreparacion;
 use App\Models\Caja;
+use App\Models\Comprobante;
 use App\Models\Impresora;
 use App\Models\Pedido;
 use App\Models\TrabajoImpresion;
 use App\Models\User;
 use App\Services\Configuracion\BloqueaImpresion;
 use App\Services\Configuracion\GestionImpresoras;
+use App\Services\Facturacion\RepresentacionFiscal;
 use App\Services\Pos\AccesoPos;
 use App\Support\Folio;
 use Illuminate\Support\Facades\Gate;
@@ -124,6 +126,10 @@ class ImpresionOperativa
      */
     public function contenidoVisible(array $contenido, string $tipo, int $documentoId, ?int $pedidoId): array
     {
+        if ($tipo === 'comprobante' && ! isset($contenido['consulta'], $contenido['efectivo'])) {
+            return app(RepresentacionFiscal::class)->contenido(Comprobante::findOrFail($documentoId));
+        }
+
         if ($tipo === 'ticket') {
             $contenido['referencia'] = Folio::mostrar(Folio::Cobro, $documentoId);
         } elseif ($pedidoId !== null && in_array($tipo, ['precuenta', 'comanda'], true)) {

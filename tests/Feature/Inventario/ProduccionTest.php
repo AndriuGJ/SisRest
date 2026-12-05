@@ -334,3 +334,38 @@ test('authorized zero consumption of one ingredient creates no zero inventory mo
     expect($this->huevo->fresh()->stock_actual)->toBe('50.0000')->and(MovimientoInventario::count())->toBe(3)
         ->and($preparacion->detalles()->where('articulo_id', $this->huevo->id)->first()->cantidad_utilizada)->toBe('0.0000');
 });
+
+test('recipe captures ingredients in one entry and edits or removes rows before saving', function () {
+    $receta = $this->producto->receta;
+    $ingrediente = Producto::where('codigo', 'EJ-GASEOSA')->firstOrFail()->articulo;
+    $arroz = $receta->detalles()->where('articulo_id', $this->arroz->id)->firstOrFail();
+    $huevo = $receta->detalles()->where('articulo_id', $this->huevo->id)->firstOrFail();
+    $formulario = Livewire::test(RecetaFormulario::class, ['producto' => $this->producto]);
+
+    $formulario->set('buscarIngrediente', $ingrediente->codigo)
+        ->assertSee($ingrediente->nombre)
+        ->call('seleccionarIngrediente', $ingrediente->id)
+        ->call('cambiarCantidadEntrada', -1)->assertSet('cantidadEntrada', '1')
+        ->call('cambiarCantidadEntrada', 1)->assertSet('cantidadEntrada', '2')
+        ->set('cantidadEntrada', '3.5')
+        ->call('cambiarCantidadEntrada', -1)->assertSet('cantidadEntrada', '2.5')
+        ->call('save')->assertHasErrors('ingredientes')
+        ->call('addIngredient')->assertHasNoErrors()->assertSet('buscarIngrediente', '');
+
+    $formulario->call('seleccionarIngrediente', $ingrediente->id)
+        ->call('addIngredient')->assertHasErrors('articuloEntradaId')
+        ->call('limpiarEntrada')
+        ->call('editarIngrediente', 'i-'.$arroz->id)
+        ->set('cantidadEntrada', '0')
+        ->call('addIngredient')->assertHasErrors('cantidadEntrada')
+        ->set('cantidadEntrada', '240')
+        ->call('addIngredient')->assertHasNoErrors()
+        ->call('removeIngredient', 'i-'.$huevo->id);
+
+    expect($receta->detalles()->count())->toBe(3);
+    $formulario->call('save')->assertHasNoErrors()->assertRedirect(route('productos.index'));
+    expect($receta->detalles()->pluck('cantidad', 'articulo_id')->all())
+        ->toMatchArray([$ingrediente->id => '2.5000', $this->arroz->id => '240.0000'])
+        ->not->toHaveKey($this->huevo->id);
+    expect(MovimientoInventario::count())->toBe(0);
+});

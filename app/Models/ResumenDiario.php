@@ -22,6 +22,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property numeric-string $total
  * @property array<string,mixed> $emisor
  * @property string $estado
+ * @property string|null $proveedor
+ * @property string|null $xml_url
+ * @property string|null $cdr_url
  * @property string|null $ticket
  * @property string|null $xml_ruta
  * @property string|null $xml_sha256

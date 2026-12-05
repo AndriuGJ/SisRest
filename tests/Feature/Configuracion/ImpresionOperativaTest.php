@@ -160,13 +160,16 @@ test('same print UUID and different UUID for the same original do not send twice
 });
 
 test('each new kitchen lot prints only that lot and a combo uses its historical leaves and notes', function () {
-    $pedido = cuentaCobrosImpresion($this->actor, $this->turno, [$this->combo->id => 1]);
+    $this->gaseosa->update(['area_preparacion_id' => $this->chaufa->area_preparacion_id]);
+    $pedido = cuentaCobrosImpresion($this->actor, $this->turno, [$this->combo->id => 3]);
     $envio = EnvioCocina::first();
     $envio->detalles()->update(['nota' => 'Sin cebolla, poco picante']);
     $this->transporte->shouldReceive('enviar')->twice();
     $uno = imprimirOperativo($this->actor, solicitudImpresion('comanda', $envio->id));
     $texto = app(ImpresionOperativa::class)->texto($uno);
-    expect($texto)->toContain('Combo: Chaufa y gaseosa')->toContain('Sin cebolla')->not->toContain('S/');
+    expect($texto)->toContain('3 x Chaufa y gaseosa', '(3 Chaufa', '(3 Gaseosa')
+        ->not->toContain('3 x Chaufa (', '3 x Gaseosa', 'S/');
+    expect(substr_count($texto, 'NOTA: Sin cebolla'))->toBe(1);
     app(GestionPedidos::class)->guardar($this->actor, $pedido->id, $this->turno->id, GestionPedidos::huella($pedido->fresh()), ['clienteId' => '', 'comensales' => '', 'observaciones' => ''], ['n' => ['detalleId' => '', 'productoId' => (string) $this->chaufa->id, 'cantidad' => '2', 'nota' => 'Segundo lote']]);
     app(ConfirmarPedido::class)->confirmar($this->actor, $pedido->id, $this->turno->id, GestionPedidos::huella($pedido->fresh()), (string) Str::uuid());
     $dos = imprimirOperativo($this->actor, solicitudImpresion('comanda', EnvioCocina::latest('id')->first()->id));
@@ -425,8 +428,8 @@ test('kitchen and bar receive different combo leaves on their assigned printers'
     $this->gaseosa->update(['area_preparacion_id' => $barra->id]);
     Impresora::create(['codigo' => 'barra-prueba', 'nombre' => 'Barra prueba', 'host' => '127.0.0.1', 'puerto' => 19103, 'activo' => true, 'area_preparacion_id' => $barra->id]);
     $pedido = cuentaCobrosImpresion($this->actor, $this->turno, [$this->combo->id => 1]);
-    $this->transporte->shouldReceive('enviar')->once()->withArgs(fn ($h, $p, $b) => $p === 19101 && str_contains($b, 'Chaufa (ejemplo)') && ! str_contains($b, '1 x Gaseosa'));
-    $this->transporte->shouldReceive('enviar')->once()->withArgs(fn ($h, $p, $b) => $p === 19103 && str_contains($b, '1 x Gaseosa (ejemplo)') && ! str_contains($b, '1 x Chaufa (ejemplo)'));
+    $this->transporte->shouldReceive('enviar')->once()->withArgs(fn ($h, $p, $b) => $p === 19101 && str_contains($b, '1 x Chaufa y gaseosa') && str_contains($b, '(1 Chaufa (ejemplo))') && ! str_contains($b, '(1 Gaseosa'));
+    $this->transporte->shouldReceive('enviar')->once()->withArgs(fn ($h, $p, $b) => $p === 19103 && str_contains($b, '1 x Chaufa y gaseosa') && str_contains($b, '(1 Gaseosa (ejemplo))') && ! str_contains($b, '(1 Chaufa'));
     foreach (EnvioCocina::where('pedido_id', $pedido->id)->get() as $envio) {
         imprimirOperativo($this->actor, solicitudImpresion('comanda', $envio->id));
     }

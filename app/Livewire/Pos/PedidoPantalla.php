@@ -374,10 +374,7 @@ class PedidoPantalla extends Component
         $this->turnoEnvio = (int) $this->turnoId;
         $this->confirmar(
             'Añadir productos al pedido',
-            'Se reservarán las existencias de '.$lineas.' líneas nuevas. '
-            .'Los productos se enviarán a Cocina o Barra y se intentará imprimir '
-            .'automáticamente una comanda por destino. '
-            .'Los productos de entrega directa quedarán disponibles para entregar.',
+            'Enviaremos a Cocina o Barra lo que necesite preparación. Lo demás se puede entregar de inmediato.',
             'confirmSend',
             'Confirmar y enviar'
         );
@@ -563,8 +560,15 @@ class PedidoPantalla extends Component
         $this->exigirGuardado();
         $this->validate(['cantidadesEntrega' => ['array'], 'cantidadesEntrega.*' => ['string', 'max:20']]);
         $detalle = $this->pedido()->detalles()->findOrFail($id);
+        $cantidad = CalculoProduccion::cantidad($this->cantidadesEntrega[$id] ?? '1');
+        $pendiente = bcsub($detalle->cantidadVigente(), $detalle->cantidad_entregada, 4);
+        $minimo = bccomp($pendiente, '1', 4) < 0 ? $pendiente : '1';
+        if (bccomp($cantidad, $minimo, 4) < 0 || bccomp($cantidad, $pendiente, 4) > 0) {
+            throw ValidationException::withMessages(['cantidadesEntrega.'.$id => 'Selecciona una cantidad entre '.Cantidad::mostrar($minimo).' y '.Cantidad::mostrar($pendiente).'.']);
+        }
+
         $this->detalleEntrega = $detalle->id;
-        $this->cantidadEntrega = CalculoProduccion::cantidad($this->cantidadesEntrega[$id] ?? '1');
+        $this->cantidadEntrega = $cantidad;
         $this->versionEntrega = $this->version;
         $this->confirmar('Confirmar entrega', 'Se entregará '.Cantidad::mostrar($this->cantidadEntrega).' de '.$detalle->descripcion.' y se descontará esa cantidad de la existencia reservada.', 'confirmDelivery', 'Entregar');
     }

@@ -50,7 +50,7 @@ class ResumenDiarioPantalla extends Component
         $r = ResumenDiario::findOrFail($this->resumenId);
         AccesoResumenes::autorizar($this->actor(), $r, 'comprobantes.emitir');
         $this->confirmado = true;
-        $this->confirmar('Enviar resumen a SUNAT', strtoupper($r->entorno).' · '.$r->nombre.'. Se enviará el XML firmado una sola vez.', 'enviar', 'Enviar resumen');
+        $this->confirmar('Enviar resumen a SUNAT', strtoupper($r->entorno).' · '.$r->nombre.'. El resumen se enviará una sola vez.', 'enviar', 'Enviar resumen');
     }
 
     public function enviar(): void

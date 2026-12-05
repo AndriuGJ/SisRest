@@ -27,26 +27,14 @@ use App\Services\Pos\ConfirmarPedido;
 use App\Services\Pos\GestionPedidos;
 use Database\Seeders\EjemploInventarioSeeder;
 use Database\Seeders\RolesPermisosSeeder;
-use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
-function certificadoCheckout(): string
-{
-    static $pfx;
-    if ($pfx) {
-        return $pfx;
-    }
-    $key = openssl_pkey_new(['private_key_bits' => 2048]);
-    $csr = openssl_csr_new(['commonName' => 'Checkout TEST ONLY'], $key);
-    $cert = openssl_csr_sign($csr, null, $key, 2);
-    openssl_pkcs12_export($cert, $pfx, $key, 'checkout-test');
-
-    return $pfx;
-}
-
 beforeEach(function () {
+    config(['services.facturacion.url' => 'https://facturacion.example.test/api/', 'services.facturacion.entorno' => 'beta']);
+    Http::preventStrayRequests();
     $this->seed([RolesPermisosSeeder::class, EjemploInventarioSeeder::class]);
     Storage::fake('local');
     $this->actor = User::factory()->create();
@@ -60,8 +48,7 @@ beforeEach(function () {
     $this->mesa = Mesa::create(['salon_id' => Salon::firstOrFail()->id, 'codigo' => 'CHECKOUT']);
     $this->transporte = $this->spy(TransporteEscPos::class);
     Empresa::firstOrFail()->update(['ruc' => '20131312955', 'razon_social' => 'Restaurante Prueba', 'direccion' => 'Av. Prueba 100', 'ubigeo' => '150101', 'departamento' => 'LIMA', 'provincia' => 'LIMA', 'distrito' => 'LIMA']);
-    Storage::disk('local')->put('certificados/checkout.enc', Crypt::encryptString(certificadoCheckout()));
-    ConfiguracionFacturacion::firstOrFail()->update(['habilitada' => true, 'entorno' => 'beta', 'usuario_sol' => 'MODDATOS', 'clave_sol' => 'moddatos', 'certificado_ruta' => 'certificados/checkout.enc', 'clave_certificado' => 'checkout-test', 'tasa_impuesto' => '18', 'vigente_desde' => now('America/Lima')->toDateString()]);
+    ConfiguracionFacturacion::firstOrFail()->update(['habilitada' => true, 'entorno' => 'beta', 'usuario_sol' => 'MODDATOS', 'clave_sol' => 'moddatos', 'tasa_impuesto' => '18', 'vigente_desde' => now('America/Lima')->toDateString()]);
     SerieComprobante::whereIn('serie', ['F001', 'B001'])->update(['activo' => true]);
 });
 
@@ -84,7 +71,12 @@ test('checkout note prints on selected cash box and retains prepaid table withou
         ->and($this->mesa->ocupacion()->exists())->toBeTrue()->and($this->producto->articulo->fresh()->stock_actual)->toBe('200.0000')
         ->and(TrabajoImpresion::firstOrFail()->contenido['titulo'])->toBe('NOTA DE VENTA')->and(Comprobante::count())->toBe(0);
     $this->transporte->shouldHaveReceived('enviar')->once();
-    $this->get(route('pos.cobrar', ['pedido' => $pedido->id, 'cobro' => $cobro->id]))->assertOk()->assertSee('Cobro registrado')->assertSee('sin valor tributario');
+    $impresion = route('ventas.imprimir-cobro', $cobro);
+    $this->get(route('pos.cobrar', ['pedido' => $pedido->id, 'cobro' => $cobro->id]))
+        ->assertOk()->assertSee('Cobro registrado')->assertSee('sin valor tributario')
+        ->assertSee($impresion)->assertDontSee('Vista del ticket')->assertDontSeeHtml('wire:navigate');
+    $this->get($impresion)->assertOk()->assertSee('Imprimir ticket de cobro')
+        ->assertSee(route('ventas.cobro', $cobro))->assertDontSee('cobro-focus')->assertDontSee('pos-palette');
 });
 
 test('checkout release confirms stock delivery and one print while retries never double the payment', function () {
@@ -99,14 +91,19 @@ test('checkout release confirms stock delivery and one print while retries never
     $this->get(route('ventas.cobro', Cobro::firstOrFail()))->assertOk();
 });
 
-test('checkout emits and prints a signed boleta for anonymous client below and at the threshold', function (string $importe) {
+test('checkout registers and prints a pending boleta for anonymous client below and at the threshold', function (string $importe) {
     $this->producto->update(['precio_venta' => $importe]);
     $pedido = pedidoCheckout($this);
     Livewire::test(CobroFormulario::class, ['pedido' => $pedido])->set('documento', '03')->call('review')->assertHasNoErrors()->call('confirmCharge', false)->assertHasNoErrors();
     $proceso = ProcesoCobro::firstOrFail();
     $c = Comprobante::firstOrFail();
     expect($proceso->error)->toBeNull()->and($c->receptor['tipo'])->toBe('0')->and($c->estado_sunat->value)->toBe('pendiente')
-        ->and(Storage::disk('local')->get($c->xml_ruta))->toContain('<ds:Signature')->and(TrabajoImpresion::firstOrFail()->solicitud['tipo'])->toBe('comprobante');
+        ->and($c->xml_ruta)->toBeNull()->and(TrabajoImpresion::firstOrFail()->solicitud['tipo'])->toBe('comprobante');
+    $this->get(route('ventas.ticket-navegador', TrabajoImpresion::firstOrFail()))
+        ->assertOk()->assertSee('Código QR del comprobante')->assertSee('data:image/svg+xml;base64,');
+    $pdf = $this->get(route('comprobantes.archivo', [$c, 'pdf-80mm']))
+        ->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect($pdf->getContent())->toContain('/MediaBox [0.000 0.000 226.772', '/Count 1');
 })->with(['6.00', '700.00']);
 
 test('checkout rejects an anonymous boleta above 700 before any cash or document is written', function () {
@@ -157,6 +154,14 @@ test('checkout preserves successful charge and release when paper transport fail
     Livewire::test(CobroFormulario::class, ['pedido' => $pedido])->call('review')->call('confirmCharge', true)->assertHasNoErrors();
     $proceso = ProcesoCobro::firstOrFail();
     expect(Cobro::count())->toBe(1)->and($pedido->fresh()->estado->value)->toBe('cerrado')->and(TrabajoImpresion::firstOrFail()->estado->value)->toBe('error')->and($proceso->error)->not->toBeNull();
+    $trabajo = TrabajoImpresion::firstOrFail();
+    $ticket = route('ventas.ticket-navegador', $trabajo);
+    $this->get(route('pos.cobrar', ['pedido' => $pedido->id, 'cobro' => $proceso->cobro_id]))
+        ->assertOk()->assertSee('Vista del ticket')->assertSee($ticket);
+    $this->get($ticket)->assertOk()->assertSee('Imprimir desde el navegador')
+        ->assertSee(Cobro::firstOrFail()->folio())->assertSee('NOTA DE VENTA')
+        ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+    $this->actingAs(User::factory()->create())->get($ticket)->assertForbidden();
     app(ProcesarVenta::class)->continuar($this->actor, $proceso->id);
     expect(Cobro::count())->toBe(1)->and(TrabajoImpresion::count())->toBe(1);
 });

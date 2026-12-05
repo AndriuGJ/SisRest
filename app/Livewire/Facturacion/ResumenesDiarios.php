@@ -79,7 +79,7 @@ class ResumenesDiarios extends Component
         AccesoFacturacion::usuario($this->actor(), 'comprobantes.emitir');
         $this->validate(['fechaBoletas' => 'required|date_format:Y-m-d', 'entornoBoletas' => 'required|in:beta,produccion', 'seleccion' => 'required|array|min:1|max:500', 'seleccion.*' => 'integer|min:1|distinct']);
         $this->revisadas = array_map(intval(...), $this->seleccion);
-        $this->confirmar('Generar resumen diario', 'Se reservarán y firmarán las boletas seleccionadas. Esta acción no envía a SUNAT.', 'generar', 'Generar y firmar');
+        $this->confirmar('Generar resumen diario', 'Las boletas seleccionadas quedarán reservadas en este resumen. El envío se realiza desde el detalle.', 'generar', 'Generar resumen');
     }
 
     public function generar(): void

@@ -12,7 +12,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Throwable;
@@ -22,7 +21,7 @@ class GestionResumenes
     /** @return Builder<Comprobante> */
     public function elegibles(User $actor): Builder
     {
-        return AccesoResumenes::comprobantes($actor)->where('configuracion_tributaria->tipo', '03')->where('estado', 'emitido')->where('estado_sunat', 'pendiente')
+        return AccesoResumenes::comprobantes($actor)->where('configuracion_tributaria->tipo', '03')->where('configuracion_tributaria->proveedor', 'api')->where('estado', 'emitido')->where('estado_sunat', 'pendiente')
             ->where(fn ($q) => $q->whereNull('configuracion_tributaria->modalidad_envio')->orWhere('configuracion_tributaria->modalidad_envio', 'resumen_diario'))
             ->where('moneda', 'PEN')->whereDoesntHave('envios')->whereDoesntHave('resumenActivo');
     }
@@ -54,8 +53,8 @@ class GestionResumenes
             ReglasFiscales::exigir($this->elegibles($actor)->whereIn('id', $ids)->count() === count($ids), 'Una boleta ya fue vinculada, enviada, no es elegible o no tienes acceso a ella.');
             $total = '0.00';
             foreach ($boletas as $c) {
-                ReglasFiscales::exigir($c->entorno === $config->entorno->value && XmlFiscal::dato($c, 'entorno') === $c->entorno && $c->fecha_emision->toDateString() === $primera->fecha_emision->toDateString() && ($c->emisor['ruc'] ?? null) === $empresa->ruc && $c->moneda === $primera->moneda, 'Agrupa boletas de la misma fecha, emisor, moneda y entorno configurado.');
-                $this->leerXml($c->xml_ruta, XmlFiscal::dato($c, 'xml_sha256'));
+                ReglasFiscales::exigir($c->entorno === $config->entorno->value && IdentidadComprobante::dato($c, 'entorno') === $c->entorno && $c->fecha_emision->toDateString() === $primera->fecha_emision->toDateString() && ($c->emisor['ruc'] ?? null) === $empresa->ruc && $c->moneda === $primera->moneda, 'Agrupa boletas de la misma fecha, emisor, moneda y entorno configurado.');
+                ReglasFiscales::exigir(IdentidadComprobante::dato($c, 'proveedor') === 'api', 'El resumen por API requiere boletas del nuevo flujo.');
                 $total = bcadd($total, $c->total, 2);
             }
             $entorno = $config->entorno->value;
@@ -64,17 +63,13 @@ class GestionResumenes
             $max = (int) ResumenDiario::where('entorno', $entorno)->whereDate('fecha_generacion', $fecha)->max('correlativo');
             $numero = max($max, (int) ($fila->correlativo ?? 0)) + 1;
             ReglasFiscales::exigir($numero <= 99999, 'Se agotó la secuencia de resúmenes del día.');
-            $servicio = app(XmlFiscal::class);
-            $documento = $servicio->resumenAgrupado(array_values($boletas->all()), $numero, $hoy);
-            $xml = $servicio->firmar($documento, app(CertificadoFiscal::class)->cargar($config), array_values($boletas->all()));
-            $ruta = 'resumenes/'.$entorno.'/'.$clave.'/'.$documento->getName().'.xml';
-            ReglasFiscales::exigir(Storage::disk('local')->put($ruta, $xml) === true, 'No se pudo guardar el resumen firmado.');
-            $r = ResumenDiario::create(['empresa_id' => $empresa->id, 'usuario_id' => $actor->id, 'clave_idempotencia' => $clave, 'entorno' => $entorno, 'nombre' => $documento->getName(), 'correlativo' => $numero, 'fecha_emision' => $primera->fecha_emision, 'fecha_generacion' => $hoy, 'moneda' => $primera->moneda, 'total' => $total, 'emisor' => $primera->emisor, 'estado' => 'pendiente', 'xml_ruta' => $ruta, 'xml_sha256' => hash('sha256', $xml)]);
+            $nombre = $empresa->ruc.'-RC-'.$hoy->format('Ymd').'-'.$numero;
+            $r = ResumenDiario::create(['empresa_id' => $empresa->id, 'usuario_id' => $actor->id, 'clave_idempotencia' => $clave, 'entorno' => $entorno, 'nombre' => $nombre, 'correlativo' => $numero, 'fecha_emision' => $primera->fecha_emision, 'fecha_generacion' => $hoy, 'moneda' => $primera->moneda, 'total' => $total, 'emisor' => $primera->emisor, 'estado' => 'pendiente', 'proveedor' => 'api']);
             foreach ($boletas as $i => $c) {
-                $r->detalles()->create(['comprobante_id' => $c->id, 'comprobante_activo_id' => $c->id, 'linea' => $i + 1, 'numero_fiscal' => XmlFiscal::numeroFiscal($c)]);
+                $r->detalles()->create(['comprobante_id' => $c->id, 'comprobante_activo_id' => $c->id, 'linea' => $i + 1, 'numero_fiscal' => IdentidadComprobante::numeroFiscal($c)]);
             }
             DB::table('secuencias_resumen')->updateOrInsert(compact('entorno', 'fecha'), ['correlativo' => $numero]);
-            $this->evento($actor, $r, 'generacion', 'Resumen firmado y reservado; todavía no enviado.');
+            $this->evento($actor, $r, 'generacion', 'Resumen reservado para envío por API.');
 
             return $r;
         }, 3);
@@ -93,30 +88,26 @@ class GestionResumenes
             $this->configuracion($empresa, $config, $r);
             $this->plazo($r->fecha_emision);
             ReglasFiscales::exigir($r->estado === 'pendiente', 'El resumen no está pendiente de envío.');
-            $xml = $this->leerXml($r->xml_ruta, $r->xml_sha256 ?? '');
             $r->update(['estado' => 'en_proceso', 'envio_iniciado_at' => now()]);
             $this->evento($actor, $r, 'envio_iniciado', 'Solicitud de envío reservada; no se permite repetirla.');
 
-            return [$r, $config, $xml];
+            return [$r, $config];
         }, 3);
         if ($salida) {
-            [$r, $config, $xml] = $salida;
+            [$r, $config] = $salida;
             try {
-                $respuesta = app(TransporteSunat::class)->enviar($config, (string) $r->emisor['ruc'], '03', $r->nombre, $xml);
-                if ($respuesta->ticket === null || $respuesta->ticket === '') {
-                    throw new FalloSunat('respuesta_invalida');
-                }
-                DB::transaction(function () use ($actor, $id, $respuesta): void {
+                $ticket = app(ApiFacturacion::class)->ticketResumen(app(DatosApiFacturacion::class)->resumen($r, $config), $r->nombre);
+                DB::transaction(function () use ($actor, $id, $ticket): void {
                     $r = ResumenDiario::lockForUpdate()->findOrFail($id);
                     if ($r->ticket !== null || $this->terminal($r)) {
                         return;
                     }
-                    $r->update(['estado' => 'enviado', 'ticket' => $respuesta->ticket, 'envio_finalizado_at' => now(), 'mensaje' => 'SUNAT devolvió un ticket; pendiente de CDR verificable.']);
+                    $r->update(['estado' => 'enviado', 'ticket' => $ticket, 'envio_finalizado_at' => now(), 'mensaje' => 'SUNAT devolvió un ticket; pendiente de CDR verificable.']);
                     $this->boletas($r)->each(fn ($c) => $c->update(['estado_sunat' => 'enviado']));
                     $this->evento($actor, $r, 'ticket_recibido', 'Ticket conservado en el resumen. No constituye aceptación.');
                 }, 3);
             } catch (Throwable $error) {
-                $this->fallo($actor, $id, $error, false, 'transporte');
+                $this->fallo($actor, $id, $error, false);
             }
         }
 
@@ -125,16 +116,6 @@ class GestionResumenes
 
     public function consultar(User $actor, int $id): ResumenDiario
     {
-        $r = ResumenDiario::findOrFail($id);
-        AccesoResumenes::autorizar($actor, $r);
-        if ($r->envio_historico_id !== null) {
-            app(EnviarComprobante::class)->consultar($actor, $r->detalles()->firstOrFail()->comprobante_id);
-
-            $actualizado = app(ImportarResumenesHistoricos::class)->sincronizar($r->envio_historico_id) ?? $r;
-            $this->evento($actor, $actualizado, 'consulta_historica', 'Consulta delegada al registro unitario original; se conserva su resultado y diagnóstico.', $actualizado->diagnostico, $actualizado->codigo_respuesta);
-
-            return $actualizado;
-        }
         $salida = DB::transaction(function () use ($actor, $id): ?array {
             $empresa = Empresa::where('singleton', 1)->lockForUpdate()->firstOrFail();
             $config = ConfiguracionFacturacion::where('empresa_id', $empresa->id)->lockForUpdate()->firstOrFail();
@@ -151,28 +132,34 @@ class GestionResumenes
         }, 3);
         if ($salida) {
             [$r, $config] = $salida;
-            $etapa = 'transporte';
             try {
-                $respuesta = app(TransporteSunat::class)->consultarTicket($config, (string) $r->emisor['ruc'], $r->ticket ?? '', $r->entorno);
-                if ($respuesta->cdr === null) {
-                    DB::transaction(function () use ($actor, $id, $respuesta): void {
-                        $r = ResumenDiario::lockForUpdate()->findOrFail($id);
-                        if ($this->terminal($r)) {
-                            return;
-                        }
-                        $r->update(['consultando' => false, 'consulta_finalizada_at' => now()]);
-                        $this->evento($actor, $r, 'consulta_pendiente', 'La consulta no devolvió CDR; se conserva el ticket y el estado pendiente.', null, $respuesta->codigo);
-                    }, 3);
-                } else {
-                    $etapa = 'cdr_local';
-                    $this->registrarCdr($actor, $r, $respuesta->cdr);
-                }
+                $this->consultarPorApi($actor, $r, $config);
             } catch (Throwable $error) {
-                $this->fallo($actor, $id, $error, true, $etapa);
+                $this->fallo($actor, $id, $error, true);
             }
         }
 
         return ResumenDiario::findOrFail($id);
+    }
+
+    private function consultarPorApi(User $actor, ResumenDiario $r, ConfiguracionFacturacion $config): void
+    {
+        $resultado = app(ApiFacturacion::class)->cdrResumen(app(DatosApiFacturacion::class)->consulta($r, $config), $r->nombre);
+        DB::transaction(function () use ($actor, $r, $resultado): void {
+            $r = ResumenDiario::lockForUpdate()->findOrFail($r->id);
+            if ($this->terminal($r)) {
+                return;
+            }
+            $r->update(['consultando' => false, 'consulta_finalizada_at' => now()]);
+            if ($resultado === null) {
+                $this->evento($actor, $r, 'consulta_pendiente', 'La API aún no devolvió un CDR verificable. Se conserva el ticket.');
+
+                return;
+            }
+            $r->update(['estado' => 'aceptado', 'codigo_respuesta' => '0', 'mensaje' => $resultado['mensaje'], 'xml_url' => $resultado['xml'], 'cdr_url' => $resultado['cdr']]);
+            $this->boletas($r)->each(fn (Comprobante $c) => $c->update(['estado_sunat' => 'aceptado']));
+            $this->evento($actor, $r, 'cdr_verificado', $resultado['mensaje'], null, '0');
+        }, 3);
     }
 
     public function recuperarInterrumpido(User $actor, int $id): void
@@ -193,38 +180,6 @@ class GestionResumenes
         }, 3);
     }
 
-    private function registrarCdr(User $actor, ResumenDiario $r, #[\SensitiveParameter] string $contenido): void
-    {
-        if (strlen($contenido) > 2 * 1024 * 1024) {
-            throw new FalloSunat('cdr_tamano');
-        }
-        $ruta = 'resumenes/'.$r->entorno.'/'.$r->clave_idempotencia.'/recibidos/'.Str::uuid().'.zip';
-        if (! Storage::disk('local')->put($ruta, $contenido)) {
-            throw new FalloSunat('cdr_guardado');
-        }
-        ResumenDiario::whereKey($r->id)->whereNull('cdr_recibido_ruta')->update(['cdr_recibido_ruta' => $ruta, 'cdr_recibido_sha256' => hash('sha256', $contenido)]);
-        $cdr = app(LeerCdr::class)->leer($contenido, $r->nombre, (string) $r->emisor['ruc']);
-        $estado = $cdr['codigo'] === '0' ? ($cdr['observaciones'] ? 'observado' : 'aceptado') : ((int) $cdr['codigo'] >= 2000 ? 'rechazado' : null);
-        if ($estado === null) {
-            throw new FalloSunat('cdr_no_definitivo');
-        }
-        DB::transaction(function () use ($actor, $r, $cdr, $estado, $ruta): void {
-            $r = ResumenDiario::lockForUpdate()->findOrFail($r->id);
-            if ($this->terminal($r)) {
-                return;
-            }
-            $r->update(['estado' => $estado, 'codigo_respuesta' => $cdr['codigo'], 'mensaje' => $cdr['mensaje'].($cdr['observaciones'] ? "\n".implode("\n", $cdr['observaciones']) : ''), 'cdr_ruta' => $ruta, 'consultando' => false, 'consulta_finalizada_at' => now()]);
-            foreach ($this->boletas($r) as $c) {
-                // SUNAT rejects the whole RC, not the individual boleta numbers (manual 4.1).
-                $c->update(['estado_sunat' => $estado === 'rechazado' ? 'pendiente' : $estado]);
-            }
-            if ($estado === 'rechazado') {
-                $r->detalles()->update(['comprobante_activo_id' => null]);
-            }
-            $this->evento($actor, $r, 'cdr_verificado', $r->mensaje ?? '', null, $cdr['codigo']);
-        }, 3);
-    }
-
     /** @return Collection<int,Comprobante> */
     private function boletas(ResumenDiario $r): Collection
     {
@@ -233,6 +188,8 @@ class GestionResumenes
 
     private function configuracion(Empresa $e, ConfiguracionFacturacion $config, ResumenDiario $r): void
     {
+        ReglasFiscales::exigir($r->proveedor === 'api', 'Este resumen se generó con el flujo anterior. Revisa su evidencia fiscal antes de regularizarlo.');
+        ReglasFiscales::exigir(ApiFacturacion::habilitadaPara($r->entorno), 'Configura la API para el entorno del resumen.');
         ReglasFiscales::exigir($config->habilitada && $config->entorno->value === $r->entorno && $config->empresa_id === $r->empresa_id && $e->ruc === ($r->emisor['ruc'] ?? null) && $config->usuario_sol !== null && $config->clave_sol !== null, 'El emisor, entorno o credenciales actuales no corresponden al resumen.');
     }
 
@@ -240,15 +197,6 @@ class GestionResumenes
     {
         $hoy = CarbonImmutable::now('America/Lima')->startOfDay();
         ReglasFiscales::exigir($fecha->startOfDay()->lte($hoy) && $fecha->addDays(7)->startOfDay()->gte($hoy), 'La fecha de emisión está fuera del plazo de siete días para informar el resumen.');
-    }
-
-    private function leerXml(?string $ruta, string $hash): string
-    {
-        ReglasFiscales::exigir($ruta !== null && Storage::disk('local')->exists($ruta), 'No se encontró el XML firmado.');
-        $xml = Storage::disk('local')->get($ruta);
-        ReglasFiscales::exigir(hash_equals($hash, hash('sha256', $xml)), 'El XML firmado cambió. No se enviará.');
-
-        return $xml;
     }
 
     private function terminal(ResumenDiario $r): bool
@@ -263,9 +211,9 @@ class GestionResumenes
         activity()->causedBy($actor)->performedOn($r)->withProperties(['operacion' => $operacion, 'estado' => $r->estado, 'codigo' => $codigo])->log('Operación de resumen diario');
     }
 
-    private function fallo(User $actor, int $id, #[\SensitiveParameter] Throwable $error, bool $consulta, string $etapa): void
+    private function fallo(User $actor, int $id, #[\SensitiveParameter] Throwable $error, bool $consulta): void
     {
-        $d = ($error instanceof FalloSunat || $etapa === 'transporte' ? FalloSunat::desde($error) : new FalloSunat('error_no_clasificado'))->seguro() + ['referencia' => (string) Str::uuid(), 'etapa' => $etapa, 'metodo_soap' => $consulta ? 'getStatus' : 'sendSummary'];
+        $d = FalloSunat::desde($error)->seguro() + ['referencia' => (string) Str::uuid(), 'etapa' => 'api', 'operacion_api' => $consulta ? 'CS' : 'RC'];
         DB::transaction(function () use ($actor, $id, $consulta, $d): void {
             $r = ResumenDiario::lockForUpdate()->findOrFail($id);
             if ($this->terminal($r) || (! $consulta && $r->ticket !== null)) {

@@ -300,7 +300,7 @@
                         $comprobante->serie?->tipoComprobante?->codigo
                     ] ?? 'Comprobante';
 
-                    $numero = \App\Services\Facturacion\XmlFiscal::numero(
+                    $numero = \App\Services\Facturacion\IdentidadComprobante::numero(
                         $comprobante
                     );
 

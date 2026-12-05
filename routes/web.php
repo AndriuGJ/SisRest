@@ -3,6 +3,7 @@
 use App\Http\Controllers\Configuracion\LogoEmpresaController;
 use App\Http\Controllers\Facturacion\ArchivoComprobanteController;
 use App\Http\Controllers\Facturacion\ArchivoResumenController;
+use App\Http\Controllers\Impresion\TicketNavegadorController;
 use App\Http\Controllers\Inventario\ImagenProductoController;
 use App\Livewire\Administracion\Roles;
 use App\Livewire\Administracion\RolFormulario;
@@ -104,25 +105,25 @@ Route::middleware(['auth'])->group(function () {
         Route::get('turnos/{turno}', TurnoDetalle::class)->name('turno');
     });
     Route::middleware('permission:reportes.ver_propios|reportes.ver_todos')
-    ->prefix('reportes')
-    ->name('reportes.')
-    ->group(function () {
-        Route::get('ventas', VentasCobros::class)
-            ->name('ventas');
-        Route::get('productos', ProductosVendidos::class)
-            ->name('productos');
-        Route::get('cajas', CajasArqueos::class)
-             ->name('cajas');
-        Route::get('inventario', InventarioKardex::class)
-            ->middleware('permission:inventario.ver')
-            ->name('inventario');
-        Route::get('compras', ComprasReporte::class)
-            ->middleware('permission:compras.ver')
-            ->name('compras');
-        Route::get('comprobantes', ComprobantesReporte::class)
-            ->middleware('permission:comprobantes.ver')
-            ->name('comprobantes');
-    });
+        ->prefix('reportes')
+        ->name('reportes.')
+        ->group(function () {
+            Route::get('ventas', VentasCobros::class)
+                ->name('ventas');
+            Route::get('productos', ProductosVendidos::class)
+                ->name('productos');
+            Route::get('cajas', CajasArqueos::class)
+                ->name('cajas');
+            Route::get('inventario', InventarioKardex::class)
+                ->middleware('permission:inventario.ver')
+                ->name('inventario');
+            Route::get('compras', ComprasReporte::class)
+                ->middleware('permission:compras.ver')
+                ->name('compras');
+            Route::get('comprobantes', ComprobantesReporte::class)
+                ->middleware('permission:comprobantes.ver')
+                ->name('comprobantes');
+        });
 
     Route::middleware('permission:clientes.ver')->prefix('clientes')->name('clientes.')->group(function () {
         Route::get('/', Clientes::class)->name('index');
@@ -134,6 +135,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('permission:pos.ver')->prefix('ventas')->name('ventas.')->group(function () {
         Route::get('cobros', HistorialCobros::class)->middleware('permission:cobros.crear|devoluciones.crear')->name('cobros');
+        Route::get('impresiones/{trabajo}/navegador', TicketNavegadorController::class)->middleware('permission:impresion.tickets')->name('ticket-navegador');
         Route::get('cobros/{cobro}/impresion', DocumentosImpresion::class)->middleware('permission:impresion.tickets')->name('imprimir-cobro');
         Route::get('cobros/{cobro}/devolver', DevolucionFormulario::class)->middleware('permission:devoluciones.crear')->name('devolver');
         Route::get('devoluciones/{devolucion}', DevolucionPantalla::class)->middleware('permission:devoluciones.crear')->name('devolucion');

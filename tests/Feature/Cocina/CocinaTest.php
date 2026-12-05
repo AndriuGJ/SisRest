@@ -276,7 +276,11 @@ test('confirmation and delivery use reviewed locked fields and reject unsaved ca
     $pantalla = Livewire::test(PedidoPantalla::class, ['pedido' => $pedido]);
     $pantalla->call('requestSend')->assertDispatched('app:confirm')->call('confirmSend')->assertRedirect(route('pos.pedido', $pedido));
     expect(ReservaInventario::count())->toBe(1);
-    Livewire::test(PedidoPantalla::class, ['pedido' => $pedido->fresh()])->set('cantidadesEntrega.'.$id, '1')->call('requestDelivery', $id)
+    Livewire::test(PedidoPantalla::class, ['pedido' => $pedido->fresh()])
+        ->assertSee('Aumentar cantidad a entregar')
+        ->set('cantidadesEntrega.'.$id, '3')->call('requestDelivery', $id)->assertHasErrors('cantidadesEntrega.'.$id)
+        ->set('cantidadesEntrega.'.$id, '0.5')->call('requestDelivery', $id)->assertHasErrors('cantidadesEntrega.'.$id)
+        ->set('cantidadesEntrega.'.$id, '1')->call('requestDelivery', $id)->assertHasNoErrors()
         ->assertDispatched('app:confirm')->set('cantidadesEntrega.'.$id, '2')->call('confirmDelivery')->assertRedirect(route('pos.pedido', $pedido));
     expect($pedido->detalles()->find($id)->cantidad_entregada)->toBe('1.0000');
     expect(fn () => Livewire::test(PedidoPantalla::class, ['pedido' => $pedido->fresh()])->set('turnoEnvio', 999))->toThrow(CannotUpdateLockedPropertyException::class);
