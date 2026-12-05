@@ -1,0 +1,22 @@
+{
+  "emisor": {
+    "ose": 0,
+    "tipodoc": 6,
+    "ruc": "10199208841",
+    "razon_social": "RAMOS VARGAS PORFIRIO",
+    "nombre_comercial": "RAMOS VARGAS PORFIRIO",
+    "ubigeo": "150130",
+    "departamento": "LIMA",
+    "provincia": "LIMA",
+    "distrito": "SAN BORJA",
+    "direccion": "Av losss jaja",
+    "usuario_sol": "MODDATOS",
+    "clave_sol": "MODDATOS",
+    "pais": "PE"
+  },
+  "cabecera": {
+    "tipo_comprobante": "CS",
+    "ticket": "1796408480225",
+    "nombre_xml": "10199208841-RC-20230522-10"
+  }
+}

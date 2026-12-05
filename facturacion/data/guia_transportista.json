@@ -1,0 +1,77 @@
+{
+        "emisor": {
+                "tipodoc": 6,
+                "ruc": "20607599727",
+                "razon_social": "INSTITUTO INTERNACIONAL DE SOFTWARE S.A.C.",
+                "nombre_comercial": "ACADEMIA DE SOFTWARE",
+                "departamento": "LAMBAYEQUE",
+                "provincia": "CHICLAYO",
+                "distrito": "CHICLAYO",
+                "direccion": "CALLE OCHO DE OCTUBRE 123",
+                "ubigeo": "140101",
+                "usuario_sol": "MODDATOS",
+                "clave_sol": "MODDATOS",
+                "api_id": "test-85e5b0ae-255c-4891-a595-0b98c65c9854",
+                "api_clave": "test-Hty/M6QshYvPgItX2P0+Kw=="
+        },
+        "remitente": {
+                "tipo_documento": "1",
+                "num_doc": "76822535",
+                "razon_social": "JUAN CARLO :V",
+                "direccion": "MZA. C LOTE. 46 URB. SAN ISIDRO LA LIBERTAD - TRUJILLO - TRUJILLO"
+        },
+        "receptor": {
+                "tipo_documento": "6",
+                "num_doc": "20605145648",
+                "razon_social": "AGROINVERSIONES Y SERVICIOS AJINOR S.R.L. - AGROSERVIS AJINOR S.R.L.",
+                "direccion": "MZA. C LOTE. 46 URB. SAN ISIDRO LA LIBERTAD - TRUJILLO - TRUJILLO"
+        },
+        "cabecera": {
+                "tipo_comprobante": "31",
+                "serie": "V010",
+                "correlativo": 989,
+                "fecha_emision": "2024-03-09",
+                "hora_emision": "11:30:00",
+                "fecha_envio": "2024-03-09",
+                "unidad_peso": "KGM",
+                "peso": 5500,
+                "modo_transporte": "01",
+                "transportista_tipo_doc": "6",
+                "transportista_nro_doc": "20602323454",
+                "transportista_nombre": "EL VIAJERO SAC",
+                "vehiculo_placa": "M1X328",
+                "conductor_tipo_doc": "1",
+                "conductor_nro_doc": "12345678",
+                "conductor_nombres": "JOSE",
+                "conductor_apellidos": "PEREZ",
+                "conductor_licencia": "C12345678",
+                "partida_ubigeo": "140101",
+                "partida_direccion": "MI ORIGEN 123 - LAMBAYEQUE",
+                "destino_ubigeo": "140103",
+                "destino_direccion": "MI DESTINO 456 - MORROPE",
+                "observaciones": ""
+        },
+        "items": [
+                {
+                        "item": 1,
+                        "codigo": 11,
+                        "cantidad": 1,
+                        "unidad": "NIU",
+                        "nombre": "MOCHILA"
+                },
+                {
+                        "item": 2,
+                        "codigo": 22,
+                        "cantidad": 2,
+                        "unidad": "NIU",
+                        "nombre": "LIBRO COQUITO"
+                },
+                {
+                        "item": 3,
+                        "codigo": 33,
+                        "cantidad": 3,
+                        "unidad": "NIU",
+                        "nombre": "MANZANA"
+                }
+        ]
+}

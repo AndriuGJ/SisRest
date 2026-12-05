@@ -1,0 +1,362 @@
+Documentación data “API_SUNAT”
+Data boleta – factura :
+Datos de emisor:
+{
+    "emisor" :{
+            "tipodoc" : 6,
+            "ruc" : "20607599727",
+            "razon_social" : "INSTITUTO INTERNACIONAL DE SOFTWARE S.A.C.",
+            "nombre_comercial" : "ACADEMIA DE SOFTWARE",
+            "departamento" : "LAMBAYEQUE",
+            "provincia" : "CHICLAYO",
+            "distrito" : "CHICLAYO",
+            "direccion" : "CALLE OCHO DE OCTUBRE 123",
+            "ubigeo" : "140101",
+            "usuario_sol" : "MODDATOS",
+            "clave_sol" : "MODDATOS"
+},
+Datos cliente:
+   "cliente" :{
+            "tipo_documento" : "6",
+            "ruc" : "20605145648",
+            "razon_social" : "AGROINVERSIONES Y SERVICIOS AJINOR S.R.L. - AGROSERVIS AJINOR S.R.L.",
+            "direccion" : "MZA. C LOTE. 46 URB. SAN ISIDRO LA LIBERTAD - TRUJILLO - TRUJILLO",
+            "pais": "PE"
+   },
+Cálculos totales de comprobante:
+   "cabecera":{
+            "tipo_operacion"  : "0101", -> Este código esta definido para las boletas y facturas el cuela siginifica “venta interna”, por otro lado también hay una serie de códigos que se puede colocar esos códigos están especificados en el “ Catálogo No. 51: Código de tipo de operación”.
+            "tipo_comprobante" : "03",-> Este dato representa al tipo de comprobante que vayamos a procesar algunos de ellos son:
+    • 01 = Factura.
+    • 03=Boleta.
+    • 07=Nota de crédito.
+    • 08=Nota de débito.
+    • 09=Guía de remisión remitente.
+    • 31=Guía de remisión transportista.
+            "serie"           : "B006",
+            "correlativo"     : 100,
+            "fecha_emision"      :"2022-12-01",
+            "hora_emision"    :"11:30:00",
+            "forma_pago"      : "Contado",->Especificacion de tipo de pago realizado.
+            "monto_credito"   : 0,->Asignamos el monto total de crédito.
+            "fecha_vencimiento" :"2022-12-01",
+            "moneda"          : "PEN",  ->En este dato se especifica el tipo de moneda con el que se realiza el pago en este caso los más utilizados son los siguientes:
+    • PEN=soles peruanos.
+    • USD=dólares.
+Todo esta especificado en el Catálogo No. 02: Códigos de Tipo de Monedas.
+            "total_op_gravadas" : 50.17,->Este dato refiere a el total de operaciones gravadas realizadas en la venta es decir se especifica la cantidad de operaciones con afectación del IGV, para ello solo se hace la suma de todos los ítems que sean ops gravadas.
+            "igv"          : 9.03,-> En este dato se especifica el total de igv, es decir se hace la suma total de igv de cada item.
+            "icbper"       : 0.40,->Si en caso tengamos icbper (Impuesto al consumo de bolsas de plastico) especificamos aquí el total.
+            "total_op_exoneradas": 140.00,->Este dato de aquí hace referencia al total de operaciones exoneradas, esto aplica si tenemos ítems con este tipo de operación el cual se especifica en los códigos de cada item.
+            "total_op_inafectas" : 270.00,->Este dato refiere al total de operaciones inafectas, es decir la suma total de este tipo de operaciones.
+            "total_antes_impuestos" : 460.17,->Aquí se hace referencia al total de la cantidad a pagar por item pero sin la afectación del igv u otro impuesto.
+            "total_impuestos"    : 9.43,->En este dato de aquí se refiere a la suma total de todos los impuestos.
+            "total_despues_impuestos": 469.60,->Aquí se refiere al total de todos los precios.
+            "total_a_pagar"      :469.60,
+            "descuento_global"  : 0.00,->Si en caso tengamos descuentos de manera general es decir que afecte al total a pagar  los especificaremos aquí.
+            "suma_descuento_item"  : 0.00,->En este dato se hace la suma de descuentos de cada item si existe.
+            "anexo_sucursal"  : "0000",
+            "cuotas":[]->Este dato aquí dependerá de la forma de pago del cliente es decir si la forma de pago del cliente es contado no se especificara nada y solo se manda una cadena vacía para que así el generador lo omita y no se incluya en caso de ser forma de pago a crédito se tiene que especificar las cuotas con los siguientes  datos:
+"cuotas":[{
+              "numero":1,
+              "moneda":"PEN",
+              "importe":100,
+              "vencimiento":"2023-08-23"
+              }]
+   },
+
+Productos vendidos:
+   "items": [{
+            "item"   : 1,->Este dato de aquí representa el umero de item…. Ojo->es como representar el número de línea nada más, es por un tema de orden.
+            "nombre" : "MOCHILA",
+            "cantidad"   : 1,
+            "valor_unitario" : 50.00, ->Refiere al precio unitario de cada producto.
+            "precio_lista" : 59.00,->Este dato refiere a el total después de impuestos en el item, es decir aquí se hace la suma total de la cantidad de productos en este item para luego adicionar el impuesto en este caso igv. De un solo item
+            "valor_total" : 50.00,->Este dato hace referencia a la suma total del precio unitario por cantidad.
+            "igv"  : 9.00,->igv total del item
+            "icbper"  : 0.00,-> aquí se especifica el precio dado al icbper o impuesto a la bolsa plástica en este caso es necesario especificar cuanto es el impuesto que da la ley peruana para la bolsa, este dato es importante si se declara el icbper
+            "factor_icbper"   : 0.40,-> Precio asignado a  icbper(Impuesto al consumo de bolsas de plástico).
+            "porcentaje_igv"	: 18,->es necesario referir al porcentaje de de igv.
+            "total_antes_impuestos" : 50.00,->Esta representa el precio total de item sin impuestos es lo mismo que valor_total. Se separa por un tema de orden
+            "total_impuestos" : 9.00,-> Es la suma tanto de igv y icbper(en caso hubiera).
+            "unidad"   : "NIU",->Dato que refiere Al tipo de unidad especificado en Catálogo No. 03: Códigos de Tipo de Unidad Comercial.
+            "codigos" : ["S","10","1000","IGV","VAT"]->Aquí se especifican los códigos según tipo de operación todo esto especificados en el Catálogo No. 05: Códigos de tipos de tributos  y  Catálogo No. 06: Códigos de tipos de documentos de identidad
+   },
+Data notas de crédito:
+{
+Datos del emisor:
+En estas claves pondremos la información concerniente al emisor de comprobante sea ruc 10 o ruc 20 esto ya explicado en la data de “boleta-factura”, lo mismo aplica para los datos de cliente, lo cuales son especificados en la primera data.
+    "emisor" :{
+            "tipodoc" : "6",
+            "ruc" : "20607599727",
+            "razon_social" : "INSTITUTO INTERNACIONAL DE SOFTWARE S.A.C.",
+            "nombre_comercial" : "ACADEMIA DE SOFTWARE",
+            "departamento" : "LAMBAYEQUE",
+            "provincia" : "CHICLAYO",
+            "distrito" : "CHICLAYO",
+            "direccion" : "CALLE OCHO DE OCTUBRE 123",
+            "ubigeo" : "140101",
+            "pais": "PE",
+            "usuario_sol" : "MODDATOS",
+            "clave_sol" : "MODDATOS"
+},
+
+   "cliente" :{
+            "tipo_documento" : "6",
+            "ruc" : "20605145648",
+            "razon_social" : "AGROINVERSIONES Y SERVICIOS AJINOR S.R.L. - AGROSERVIS AJINOR S.R.L.",
+            "direccion" : "MZA. C LOTE. 46 URB. SAN ISIDRO LA LIBERTAD - TRUJILLO - TRUJILLO",
+            "pais":"PE"
+   },
+Datos de cabecera:
+En este caso la cabecera es algo distinta a los comprobantes anteriores por lo que se desglosa la información sobre cada dato requerido para la nota de crédito.
+   "cabecera":{
+            "tipo_comprobante" : "07", ->  El código de tipo de comprobante si es una nota de crédito es “07” esto especificado en el catálogo 01 de SUNAT.
+            "serie"           : "FN01", -> La serie puede variar el estándar no es muy riguroso pero por precaución es necesario poner una F cuando se trata de una nota para una factura y un B para las boletas, esto en el primer carácter de la serie.
+            "correlativo"     : 234, -> El correlativo va de acorde con la serie, ya que si se crea una nueva serie este debe iniciar de cero e ir en aumento.
+            "fecha_emision"      :"2022-06-20", -> La fecha de emisión data la fecha exacta en la que se creó o se emitió el comprobante en este caso la nota.
+            "moneda"          : "PEN", El código de la moneda viene del catalogo 02 de SUNAT, entre los más utilizados son “PEN” y ”USD”, para ello se debe revisar el catálogo ya que allí se especifica el tipo de moneda de manera detallada.
+            "total_op_gravadas" : 50.17, -> El total de las operaciones gravadas es el dato obtenido a partir de la suma de operaciones gravadas por item. Aquí se pone el total de la suma.
+            "igv"          : 9.03, -> ->El monto total de igv es el resultado de la suma de todos los igvs aplicados en los ítems que datan en la parte inferior.
+            "icbper"       : 0.30, ->El monto de icbper también es la suma de los valores dados en los ítems.
+            "total_op_exoneradas": 140.00, -> El total de las operaciones exoneradas es la suma total de las operaciones exoneradas de cada ítems.
+            "total_op_inafectas" : 270.00, -> El total de las operaciones inafectas es la suma total de las operaciones inafectas de cada ítems.
+            "total_antes_impuestos" : 460.17, -> En este campo se declara el la cantidad total de dinero a pagar pero sin impuestos aplicados(dato puro).
+            "total_impuestos"    : 9.33, -> En este campo se revela la suma total de impuestos que tiene el comprobante el cual viene desde los ítems.
+            "total_despues_impuestos": 469.50, En este campo se declara el la cantidad total de dinero a pagar pero con impuestos aplicados(dato con la suma de impuestos total final).
+            "total_a_pagar"      :469.50, -> Se especifica el mismo dato revelado en “total_despues_impuestos” ya que ese dato ya tiene todos los valores necesarios.
+            "total_texto":"CUATROCIENTOS SESENTA Y NUEVE", -> En este capo se especifica el total pero en texto.
+            "hora_emision"    :"19:43:00", -> La hora de emisión data la hora exacta en la que se creó o se emitió el comprobante en este caso la nota.
+            "codmotivo"   : "01",  -> En este campo se especifica el código del motivo de la nota de crédito, los cuales podemos encontrar en el catalogo 09 de la SUNAT
+            "descripcion":"ANULACION DE LA OPERACION", -> En este campo se especifica el porque de la nota se puede añadir cierta descripción que ira en la nota de crédito, explicando así su emisión.
+            "tipo_comprobante_ref_id"   : "01", -> En este campo se proporción el código del tipo de comprobante al que esta vinculada la nota de crédito emitida.
+            "serie_ref"  : "F001", -> En este campo se proporciona la serie del comprobante referenciado.
+            "correlativo_ref"  : 111, -> En este campo se proporciona el correlativo del comprobante referenciado.
+            "anexo_sucursal"  : "0000"  -> Si en caso se hubieran sucursales mencionar cual es
+   },
+
+   "items": [{
+            "item"   : 1, ->  Este valor contiene la numeración de los ítems es necesario  para el orden de los ítems en el xml.
+            "cantidad"   : 1, -> Este valor representa la cantidad del producto que se está vendiendo (Ojo: cantidad del producto del item)
+            "codigo":1, ->  Si en caso se tuviera un código interno con el que se almacena los productos se especifica en este valor de lo contrario poner 0.
+            "unidad"   : "NIU", -> Este valor se obtiene a partir del catalogo 03 de SUNAT es mas común utilizar el NIU que es la unidad de medida de un producto contable, por otro lado cabe destacar si es que se trata de un servicio el valor que se utiliza es “ZZ”
+            "nombre" : "MOCHILA", -> Este valor contiene el nombre del producto que se esta vendiendo o también servicio.
+            "valor_unitario" : 50.00, -> Este valor contiene el valor unitario del producto.
+            "precio_lista" : 59.00, -> Este valor contiene el precio con el igv incluido.
+            "valor_total" : 50.00,-> Este valor contiene el valor total de la suma de el calor unitario dependiendo la cantidad de productos pero sin afectación alguna.
+            "tipo_precio":"01", -> Este valor es el código de tipo de precio el cual es obtenido a partir del catalogo 16 de SUNAT en el que se especifica.
+            "igv"  : 9.00, -> Este valor contiene el igv del producto solo de este item.
+            "icbper"  : 0.00, -> Este valor contiene el impuesto selectivo al consumo, el cual aplica cuando se vende ciertos productos como bebidas alcohólicas, cigarrillos, etc.
+            "factor_icbper"   : 0.30, -> Este valor  contiene el impuesto que grava la adquisición de bolsas de plástico.
+            "porcentaje_igv"	: 18, -> Este valor contiene el porcentaje de igv actualmente es el 18%.
+            "total_antes_impuestos" : 50.00, -> Este valor contiene el valor total antes de impuestos.
+            "total_impuestos" : 9.00, -> Este valor contiene la suma de los impuestos del item.
+            "codigos" : ["S","10","1000","IGV","VAT"] -> Aquí se especifican los códigos según tipo de operación todo esto especificados en el Catálogo No. 05: Códigos de tipos de tributos  y  Catálogo No. 06: Códigos de tipos de documentos de identidad
+   },
+        }
+
+Nota de Debito data:
+La estructura de la data de la nota de crédito es casi la misma que la de la nota de crédito cabe resaltar que dato como emisor, cliente y ítems son casi los mismos por otro lado la diferencia más notable se da en los datos de cabecera, por lo que solo se especificara los datos de cabecera.
+  "cabecera": {
+      "tipo_comprobante" : "08", -> El código de tipo de comprobante si es una nota de debito es “08” esto especificado en el catálogo 01 de SUNAT.
+      "moneda"          : "PEN", -> El código de la moneda viene del catalogo 02 de SUNAT, entre los más utilizados son “PEN” y ”USD”, para ello se debe revisar el catálogo ya que allí se especifica el tipo de moneda de manera detallada.
+      "serie"           : "BD05", -> La serie puede variar el estándar no es muy riguroso pero por precaución es necesario poner una F cuando se trata de una nota para una factura y un B para las boletas, esto en el primer carácter de la serie.
+      "correlativo"     : 234,-> El correlativo va de acorde con la serie, ya que si se crea una nueva serie este debe iniciar de cero e ir en aumento.
+      "total_op_gravadas" : 50.17,-> El total de las operaciones gravadas es el dato obtenido a partir de la suma de operaciones gravadas por item. Aquí se pone el total de la suma.
+                  "igv"          : 9.03, -> ->El monto total de igv es el resultado de la suma de todos los igvs aplicados en los ítems que datan en la parte inferior.
+            "icbper"       : 0.30, ->El monto de icbper también es la suma de los valores dados en los ítems.
+                  "total_op_exoneradas": 140.00, -> El total de las operaciones exoneradas es la suma total de las operaciones exoneradas de cada ítems.
+            "total_op_inafectas" : 270.00, -> El total de las operaciones inafectas es la suma total de las operaciones inafectas de cada ítems.
+            "total_antes_impuestos" : 460.17, -> En este campo se declara el la cantidad total de dinero a pagar pero sin impuestos aplicados(dato puro).
+            "total_impuestos"    : 9.33, -> En este campo se revela la suma total de impuestos que tiene el comprobante el cual viene desde los ítems.
+            "total_despues_impuestos": 469.50, En este campo se declara el la cantidad total de dinero a pagar pero con impuestos aplicados(dato con la suma de impuestos total final).
+      "total_a_pagar"      :469.50, -> Se especifica el mismo dato revelado en “total_despues_impuestos” ya que ese dato ya tiene todos los valores necesarios.
+            "total_texto":"CUATROCIENTOS SESENTA Y NUEVE", -> En este capo se especifica el total pero en texto.
+      "fecha_emision"      :"2022-06-20", -> La fecha de emisión data la fecha exacta en la que se creó o se emitió el comprobante en este caso la nota.
+      "hora_emision"    :"19:43:00", -> La hora de emisión data la hora exacta en la que se creó o se emitió el comprobante en este caso la nota.
+      "codmotivo"   : "02", -> En este campo se especifica el código del motivo de la nota de crédito, los cuales podemos encontrar en el catálogo 10 de la SUNAT.
+      "descripcion":"AUMENTO EN EL VALOR",-> En este campo se especifica el porqué de la nota se puede añadir cierta descripción que ira en la nota de crédito, explicando así su emisión.
+      "tipo_comprobante_ref_id"   : "03",-> En este campo se proporción el código del tipo de comprobante al que esta vinculada la nota de crédito emitida. Los cuales pueden ser :
+    • 01 : Factura.
+    • 03 :  Boleta.
+      "serie_ref"  : "B001",-> En este campo se proporciona la serie del comprobante referenciado.
+      "correlativo_ref"  : 345 -> Este valor contiene el correlativo del comprobante referenciado.
+}
+Resumen de Comprobantes data:
+El resumen de comprobantes, esta diseñado para primero obtener un token el cual se utiliza para obtener el cdr, este proceso podría estar junto en el entorno local o de desarrollo pero en el entorno de producción tiene serios problemas a considerar ya que la SUNAT demora en dar una respuesta teniendo eso en cuenta la respuesta no la podremos obtener de inmediato por lo que es importante almacenar el token para que pasado un determinado tiempo se consulte y se obtenga el cdr que proporciona la SUNAT ante esto ambos procedimientos están particionados en el api de facturación ambos con un proceso distinto.
+Data proceso “RC” :
+{
+El conjunto de datos que lleva la clave emisor son los mismos para todos los comprobantes esto ya explicado en la data de factura y boleta.
+    "emisor": {
+        "tipodoc": "6",
+        "ruc": "20607599727",
+        "razon_social": "INSTITUTO INTERNACIONAL DE SOFTWARE S.A.C.",
+        "nombre_comercial": "ACADEMIA DE SOFTWARE",
+        "departamento": "LAMBAYEQUE",
+        "provincia": "CHICLAYO",
+        "distrito": "CHICLAYO",
+        "direccion": "CALLE OCHO DE OCTUBRE 123",
+        "ubigeo": "140101",
+        "usuario_sol": "MODDATOS",
+        "clave_sol": "MODDATOS"
+    },
+    "cabecera": {
+        "tipo_comprobante": "RC", -> Este valor contiene el código de tipo de comprobante el cual ya no es un numero si es “RC” de resumen de coimprobantes.
+        "tipodoc": "RC", -> Este calor es el mismo que el primero con la diferencia que ambos datos se utilizan para validaciones distintas.
+        "serie": "20230522", -> Este valor contiene la serie el cual se forma a partir de la fecha actual en el formato “YY-mm-dd” todos estos sin separaciones.
+        "correlativo": 11, -> Este valor se reinicia a diario tener mucho cuidado con eso, pues no importa cuantos resúmenes se hagan en un determinado día, al día siguiente el valor vuelve a 1.
+        "fecha_emision": "2023-05-21", -> Este valor contiene la fecha de emison del resumen.
+        "fecha_envio": "2023-05-22" -> Este calor contiene la fecha de envio al WS de la SUNAT.
+    },
+
+
+El valor de la clave items puede contener uno o mas registros de documentos dentro cabe resaltar que en estos se pueden mandar boletas según la operación que se explica mas adelante.
+"items": [
+        {
+            "tipodoc_ad": 1, -> Este valor contiene el tipo de documento del adquiriente o en este caso del cliente el cual esta registrado en el comprobante referenciado, entre estos están los siguientes valores:
+    a) 1 = DNI.
+    a) 6 = RUC.
+            "numdoc_ad": 76822562, -> Este valor contiene el numero de documento del adquiriente.
+            "item": 1, -> Este valor enumera el numero de registro o en este caso el numero de item correspondiente no hay un estándar definido, pero es necesario enumerarlos para el orden en el xml.
+            "tipodoc":"03", -> Este valor contiene el código del tipo de comprobante referenciado el cual se detalla en la data de factura_boleta, cabe resaltar que el resumen de comprobantes no admite facturas.
+            "serie": "B001", -> Este valor contiene la serie del comprobante referenciado.
+            "correlativo":"10226", -> Este valor contiene el correlativo del comprobante referenciado
+            "condicion":1, -> Este valor contiene el código de acción a realizar en el resumen, por lo que es muy importante, existen 3 tipos de operaciones:
+    b) Adición = 1.
+    c) Actualizar = 2.
+    d) Eliminar = 3.
+Por otro lado la información de como se debe manejar estos datos se especifican en el catálogo 19 de SUNAT, así como también en el manual de usuario.
+            "moneda":"PEN", -> Este valor contiene el tipo de moneda utilizado en el comprobante referenciado
+            "importe_total": 45.00, -> Este valor contiene el total del operación hecha en el comprobante referenciado.
+            "op_gravadas": 38.14,-> Este valor contiene el total de las operaciones gravadas del comprobante referenciado.
+            "op_exoneradas": 0.00,-> Este valor contiene el total de las operaciones exoneradas del comprobante referenciado.
+            "op_inafectas": 0.00,-> Este valor contiene el total de las operaciones inafectas del comprobante referenciado.
+            "total_impuestos": 6.86,-> Este valor contiene el total de los impuestos del comprobante referenciado.
+            "igv_total": 6.86,-> Este valor contiene el total de igv del comprobante referenciado.
+            "codigos": [1000, "IGV", "VAT"]-> Este valor contiene los códigos del comprobante referenciado, la mayoría de veces se utiliza los valores anteriores, si es que es necesario cambia se sugiere una mejor investigación ya que si no podría generar algún conflicto.
+        }    ]
+}
+
+Data para la operación “consulta de CDR”
+Como se podrá observar a continuación tenemos los datos del emisor el cual ya se ha explicado en otros comprobantes, por lo que se obviara.
+ "emisor": {
+        "ruc": "20444978750",
+        "razon_social": "EMPRESA BUS PERU SAC.",
+        "nombre_comercial": "EMPRESA BUS PERU SAC.",
+        "ubigeo": "120114",
+        "departamento": "JUNIN",
+        "provincia": "HUANCAYO",
+        "distrito": "EL TAMBO",
+        "direccion": "AV. PROGRESO NRO. 675",
+        "usuario_sol": "HYOBUSPE",
+        "clave_sol": "Ren71BusPeru",
+        "tipodoc": 6,
+        "pais": "PE"
+    },
+    "cabecera": {
+        "tipo_comprobante": "CS",-> Este valor contiene el tipo de procedimiento a realizar por defecto es “CS”
+        "ticket": "1708462538169",-> Este valor contiene el ticket que genera la WS de SUNAT para consultar el CDR
+        "nombre_xml": "20444978750-RC-20240220-1"->Este valor contiene el nombre del xml del resumen del cual se va a consultar su respectivo CDR.
+    }
+Data “Resumen de Anulaciones”
+Importante!-> El resumen de anulaciones es netamente para anular facturas esa es su función.
+{
+	"emisor": {
+		"tipodoc": "6",
+		"ruc": "20607599727",
+		"razon_social": "INSTITUTO INTERNACIONAL DE SOFTWARE S.A.C.",
+		"nombre_comercial": "ACADEMIA DE SOFTWARE",
+		"departamento": "LAMBAYEQUE",
+		"provincia": "CHICLAYO",
+		"distrito": "CHICLAYO",
+		"direccion": "CALLE OCHO DE OCTUBRE 123",
+		"ubigeo": "140101",
+		"usuario_sol": "MODDATOS",
+		"clave_sol": "MODDATOS"
+	},
+	"cabecera": {
+		"tipo_comprobante": "RA", -> Este valor contiene el tipo de comprobante a procesar el cual es RA por defecto.
+		"tipodoc": "RA", -> En este caso utilizamos el mismo dato de la clave anterior
+		"serie": "20230522",-> Este valor contiene la serie del resumen de anulaciones el cual se forma a partir de la fecha de emisión en el formato “YY-mm-dd”
+		"correlativo": 8, -> Este valor contiene el correlativo del resumen de anulaciones el cual tiene la misma lógica que el de resumen de comprobantes.
+		"fecha_emision": "2023-05-21",
+		"fecha_envio": "2023-05-22"
+	},
+	"items": [
+		{
+			"item": 1,
+			"tipodoc": "01",
+			"serie": "F001",
+			"correlativo": 5296,
+			"motivo": "Error en Documento" -> El motivo de la anulación debe tener una pequeña descripción de parte del emisor.
+		},
+	]
+}
+
+Data Guía de remisión:
+El envío de datos para el proceso de guías de remisión es distinta a la que se usa tradicionalmente en el envío de comprobantes como facturas boletas, notas y resúmenes, pues en este caso la ws de SUNAT ha  migrado a una versión mas reciente el cual trabaja con el estándar REST, por lo que para esto se tiene que generar credenciales importantes como la clave de api con su respectivo id, esto para la autenticación que tiene la SUNAT, por otro lado también es importante  los datos de emisor señalados anteriormente.
+{
+        "emisor": {
+                "tipodoc": 6,
+                "ruc": "20607599727",
+                "razon_social": "INSTITUTO INTERNACIONAL DE SOFTWARE S.A.C.",
+                "nombre_comercial": "ACADEMIA DE SOFTWARE",
+                "departamento": "LAMBAYEQUE",
+                "provincia": "CHICLAYO",
+                "distrito": "CHICLAYO",
+                "direccion": "CALLE OCHO DE OCTUBRE 123",
+                "ubigeo": "140101",
+                "usuario_sol": "MODDATOS",
+                "clave_sol": "MODDATOS",
+                "api_id": "test-85e5b0ae-255c-4891-a595-0b98c65c9854",-> Se genera en el portal de sunat es necesario para la validación en el ws de SUNAT
+                "api_clave": "test-Hty/M6QshYvPgItX2P0+Kw=="-> Este valor se genera juntamente con el dato anterior
+        },
+        "cliente": {
+                "tipo_documento": "6",
+                "ruc": "20605145648",
+                "razon_social": "AGROINVERSIONES Y SERVICIOS AJINOR S.R.L. - AGROSERVIS AJINOR S.R.L.",
+                "direccion": "MZA. C LOTE. 46 URB. SAN ISIDRO LA LIBERTAD - TRUJILLO - TRUJILLO",
+                "pais": "PE"
+        },
+        "cabecera": {
+                "tipo_comprobante": "09",-> Este valor contiene el tipo de comprobante a procesar actualmente se maneja dos tipos de guías la de remisión y la de transportista:
+    a) Guía de remisión = 09.
+    b) Guía de transportista = 30.
+                "serie": "T001", -> Este valor contiene la serie de la guía de remisión el cual en su primer carácter tiene una “T”.
+                "correlativo": 989, -> Este valor contiene el correlativo, esto dependiendo de la serie.
+                "fecha_emision": "2023-08-08",-> Este valor tiene la fecha exacta de emisión de la guía, cabe resaltar que la SUNAT tolera un día de retraso para el envío de la guía a su ws.
+                "fecha_envio": "2023-08-08",->Este valor contiene la fecha de envío del comprobante a la ws de SUNAT.
+                "codigo_motivo_traslado": "01",-> Este valor contiene el código de motivo de traslado el cual esta especificado en el catalogo 20 de la SUNAT.
+                "unidad_peso": "KGM",-> Este valor contiene la unidad de peso del producto en cuestión, estos códigos se pueden hallar en el catalogo 03 de la SUNAT.
+                "peso": 5500,-> Este valor contiene el peso exacto del producto a detallar en la guía de remisión.
+                "modo_transporte": "01",-> Este valor contiene el código de modalidad de traslado el cual esta especificado en el catálogo 18 de SUNAT. Este valor tiene mucha relevancia puesto que si el código es 02 se detalla los datos del conductor y no de la empresa que transporta.
+                "transportista_tipo_doc": "6",-> Este valor contiene el código de tipo de documento del transportista(empresa).
+                "transportista_nro_doc": "20602323454",-> Este valor contiene el número de documento del transportista(empresa).
+                "transportista_nombre": "EL VIAJERO SAC",-> Este valor contiene la razón social de la empresa que transporta el producto.
+                "vehiculo_placa": "M1X328",-> Este valor contiene la placa del vehículo usado para el transporte.
+En caso de que el tipo de transporte sea privado y lleve e código “02” se detalla los siguientes datos:
+                "conductor_tipo_doc": "1",-> Este valor contiene el tipo de documento de identidad del conductor.
+                "conductor_nro_doc": "12345678",-> Este valor contiene el numero de documento del conductor
+                "conductor_nombres": "JOSE",-> Se detalla el nombre del conductor.
+                "conductor_apellidos": "PEREZ",-> Se detalla los apellidos del conductor.
+                "conductor_licencia": "C12345678",-> Este valor contiene el código de licencia de conducir del conductor.
+                "partida_ubigeo": "140101",-> Este valor contiene el ubigeo del lugar de partida.
+                "partida_direccion": "MI ORIGEN 123 - LAMBAYEQUE",-> Este valor contiene la dirección exacta de partida.
+                "destino_ubigeo": "140103",-> Este valor contiene el ubigeo del lugar de destino.
+                "destino_direccion": "MI DESTINO 456 - MORROPE"-> Este valor contiene la dirección de destino.
+        },
+Los ítems contienen la información acerca de los productos relacionados a la guía de remisión.
+        "items": [
+                {
+                        "item": 1,-> Este valor contiene el número de producto (No hay ningún estándar es más para un tema de orden).
+                        "codigo": 11,-> Si en caso tuviera un código interno se especifica aquí si no fuese así solo 0.
+                        "cantidad": 1,-> Se detalla la cantidad del producto
+                        "unidad": "NIU",-> Este valor contiene el código de unidad de medida especificado en la parte superior
+                        "nombre": "MOCHILA"-> Se detalla el nombre del producto.
+                },
+        ]
+}
+
+
+ENDOPOINT:https://api-tid.net.pe/APISunat_Sigtrans/
+SOLO ADMITE POST
