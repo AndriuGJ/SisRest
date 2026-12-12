@@ -5,6 +5,7 @@ namespace App\Services\Reportes;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\File;
 use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class ExportadorReportes
@@ -16,7 +17,7 @@ final class ExportadorReportes
         string $vista,
         array $datos,
         string $nombreArchivo
-    ): StreamedResponse {
+    ): Response {
         File::ensureDirectoryExists(
             (string) config(
                 'dompdf.options.font_cache',
@@ -45,11 +46,18 @@ final class ExportadorReportes
             [0.35, 0.35, 0.35]
         );
 
-        return $this->descargar(
-            $pdf->output(),
-            $nombreArchivo,
-            'application/pdf'
-        );
+        $contenido = $pdf->output();
+
+        if (request()->routeIs('reportes.pdf')) {
+            return response($contenido, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.addcslashes($nombreArchivo, '"\\').'"',
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
+        return $this->descargar($contenido, $nombreArchivo, 'application/pdf');
     }
 
     /**

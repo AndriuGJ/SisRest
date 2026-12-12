@@ -23,18 +23,21 @@ final class ApiFacturacion
     public function enviar(#[\SensitiveParameter] array $datos): array
     {
         $resultado = $this->solicitar($datos);
-        if (! array_is_list($resultado) || count($resultado) !== 1
-            || ! is_array($resultado[0]) || ! is_string($resultado[0]['estado'] ?? null) || trim($resultado[0]['estado']) === '') {
+        if (! array_is_list($resultado) || count($resultado) !== 1 || ! is_array($resultado[0])) {
             throw new RuntimeException('La respuesta de la API de facturación no contiene un resultado verificable.');
         }
 
         $documento = $resultado[0];
+        $estado = $this->estado($documento);
+        if ($estado === null || trim($estado) === '') {
+            throw new RuntimeException('La respuesta de la API de facturación no contiene un resultado verificable.');
+        }
 
         return [
             'nombre_xml' => $this->texto($documento, 'nombre_xml'),
-            'estado' => $documento['estado'],
-            'codigo_error' => $this->texto($documento, 'codigo_error'),
-            'mensaje_sunat' => $this->texto($documento, 'mensaje_sunat'),
+            'estado' => $estado,
+            'codigo_error' => $this->texto($documento, 'codigo_error') ?? $this->texto($documento, 'cod_error'),
+            'mensaje_sunat' => $this->texto($documento, 'mensaje_sunat') ?? $this->texto($documento, 'mensaje_error'),
             'hash_cpe' => $this->texto($documento, 'hash_cpe'),
             'xml' => $this->enlace($documento, 'xml'),
             'cdr' => $this->enlace($documento, 'cdr'),
@@ -80,9 +83,19 @@ final class ApiFacturacion
     public function ticketResumen(#[\SensitiveParameter] array $datos, string $nombre): string
     {
         $resultado = $this->respuestaResumen($datos);
+        $estado = $resultado['estado'] ?? null;
+        if (! in_array($estado, [1, '1'], true)) {
+            // A scalar state is a verdict from the provider; anything else is a malformed answer.
+            if (! is_scalar($estado)) {
+                throw new FalloSunat('respuesta_invalida');
+            }
+
+            throw new FalloSunat('respuesta_rechazada', $this->codigoProveedor($resultado));
+        }
+
         $ticket = $resultado['ticket'] ?? null;
-        if (! in_array($resultado['estado'] ?? null, [1, '1'], true) || ($resultado['cod_error'] ?? null) !== ''
-            || ($resultado['nombre_xml'] ?? null) !== $nombre || ! is_string($ticket) || ! preg_match('/^[0-9]{1,100}$/D', $ticket)) {
+        if (($resultado['cod_error'] ?? null) !== '' || ($resultado['nombre_xml'] ?? null) !== $nombre
+            || ! is_string($ticket) || ! preg_match('/^[0-9]{1,100}$/D', $ticket)) {
             throw new FalloSunat('respuesta_invalida');
         }
 
@@ -131,6 +144,30 @@ final class ApiFacturacion
         }
 
         return $respuesta[0];
+    }
+
+    /**
+     * The provider serialises the state as a number, while the transport contract expects text.
+     *
+     * @param  array<string, mixed>  $documento
+     */
+    private function estado(array $documento): ?string
+    {
+        $estado = $documento['estado'] ?? null;
+
+        return is_int($estado) || is_string($estado) ? (string) $estado : null;
+    }
+
+    /**
+     * Recovers only the trailing SUNAT code of a provider fault code such as `soap-env:Client.2016`.
+     *
+     * @param  array<string, mixed>  $resultado
+     */
+    private function codigoProveedor(array $resultado): ?string
+    {
+        $codigo = $resultado['cod_error'] ?? null;
+
+        return is_string($codigo) && preg_match('/(\d{1,5})$/D', $codigo, $coincidencia) === 1 ? $coincidencia[1] : null;
     }
 
     /** @param array<string, mixed> $documento */

@@ -5,6 +5,7 @@ namespace App\Livewire\Reportes;
 use App\Exports\InventarioKardexExport;
 use App\Models\User;
 use App\Services\Configuracion\IdentidadVisual;
+use App\Services\Reportes\ExportadorReportes;
 use App\Services\Reportes\ReporteInventario;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -14,8 +15,8 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use App\Services\Reportes\ExportadorReportes;
 
 #[Layout('layouts.app')]
 #[Title('Inventario y Kardex')]
@@ -216,7 +217,7 @@ class InventarioKardex extends Component
     public function exportarPdf(
         ReporteInventario $reporte,
         IdentidadVisual $identidad
-    ): ?StreamedResponse {
+    ): ?Response {
         $datos = $this->datosExportacion(
             $reporte,
             $identidad,
@@ -318,6 +319,7 @@ class InventarioKardex extends Component
             'tiposArticulo' => $reporte->tiposArticulo(),
             'tiposMovimiento' => $reporte->tiposMovimiento(),
             'verCostos' => $actor->can('costos.ver'),
+            'urlPdf' => route('reportes.pdf', ['reporte' => 'inventario'] + array_filter($this->filtrosActuales(), static fn ($valor): bool => $valor !== null && $valor !== '')),
         ]);
     }
 }

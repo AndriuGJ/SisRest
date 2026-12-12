@@ -7,17 +7,12 @@
             variant="primary"
             color="red"
             icon="document-arrow-down"
-            wire:click="exportarPdf"
-            wire:loading.attr="disabled"
+            :href="$urlPdf"
+            target="_blank"
+            rel="noopener"
             :disabled="(bool) $errorFiltros"
         >
-            <span wire:loading.remove wire:target="exportarPdf">
-                Exportar PDF
-            </span>
-
-            <span wire:loading wire:target="exportarPdf">
-                Generando PDF...
-            </span>
+            Exportar PDF
         </flux:button>
 
         <flux:button

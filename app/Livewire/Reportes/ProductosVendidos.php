@@ -5,6 +5,7 @@ namespace App\Livewire\Reportes;
 use App\Exports\ProductosVendidosExport;
 use App\Models\User;
 use App\Services\Configuracion\IdentidadVisual;
+use App\Services\Reportes\ExportadorReportes;
 use App\Services\Reportes\ReporteProductos;
 use App\Services\Reportes\ReporteVentas;
 use Carbon\CarbonImmutable;
@@ -15,8 +16,8 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use App\Services\Reportes\ExportadorReportes;
 
 #[Layout('layouts.app')]
 #[Title('Productos vendidos')]
@@ -217,7 +218,7 @@ class ProductosVendidos extends Component
         ReporteProductos $reporte,
         ReporteVentas $ventas,
         IdentidadVisual $identidad
-    ): ?StreamedResponse {
+    ): ?Response {
         $datos = $this->datosExportacion(
             $reporte,
             $ventas,
@@ -305,6 +306,7 @@ class ProductosVendidos extends Component
             'resumen' => $resumen,
             'productos' => $productos,
             'errorFiltros' => $errorFiltros,
+            'urlPdf' => route('reportes.pdf', ['reporte' => 'productos'] + array_filter($this->filtrosActuales(), static fn ($valor): bool => $valor !== null && $valor !== '')),
         ]);
     }
 }

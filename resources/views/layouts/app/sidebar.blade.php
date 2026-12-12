@@ -210,6 +210,8 @@
                                             'configuracion.impresoras',
                                             'configuracion.medios-pago',
                                             'configuracion.tipos-documento',
+                                            'configuracion.tipos-producto',
+                                            'configuracion.categorias-producto',
                                             'configuracion.notas-predeterminadas',
                                             'configuracion.motivos-anulacion',
                                             'configuracion.seguridad-anulaciones'
@@ -230,6 +232,14 @@
                         <flux:sidebar.item icon="document-text" :href="route('configuracion.tipos-documento')"
                             :current="request()->routeIs('configuracion.tipos-documento')" wire:navigate>
                             Tipos de documento
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="tag" :href="route('configuracion.tipos-producto')"
+                            :current="request()->routeIs('configuracion.tipos-producto')" wire:navigate>
+                            Tipos de producto
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="squares-plus" :href="route('configuracion.categorias-producto')"
+                            :current="request()->routeIs('configuracion.categorias-producto')" wire:navigate>
+                            Categorías de producto
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="chat-bubble-left" :href="route('configuracion.notas-predeterminadas')"
                             :current="request()->routeIs('configuracion.notas-predeterminadas')" wire:navigate>

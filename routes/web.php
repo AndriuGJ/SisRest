@@ -5,6 +5,7 @@ use App\Http\Controllers\Facturacion\ArchivoComprobanteController;
 use App\Http\Controllers\Facturacion\ArchivoResumenController;
 use App\Http\Controllers\Impresion\TicketNavegadorController;
 use App\Http\Controllers\Inventario\ImagenProductoController;
+use App\Http\Controllers\Reportes\ReportePdfController;
 use App\Livewire\Administracion\Roles;
 use App\Livewire\Administracion\RolFormulario;
 use App\Livewire\Administracion\Usuarios;
@@ -22,6 +23,7 @@ use App\Livewire\Compras\Compras;
 use App\Livewire\Compras\Proveedores;
 use App\Livewire\Compras\ProveedorFormulario;
 use App\Livewire\Configuracion\AparienciaPantalla;
+use App\Livewire\Configuracion\CategoriasProducto;
 use App\Livewire\Configuracion\Destinos;
 use App\Livewire\Configuracion\EmpresaPantalla;
 use App\Livewire\Configuracion\Impresoras;
@@ -32,6 +34,7 @@ use App\Livewire\Configuracion\NotasPredeterminadas;
 use App\Livewire\Configuracion\Salones;
 use App\Livewire\Configuracion\SeguridadAnulaciones;
 use App\Livewire\Configuracion\TiposDocumento;
+use App\Livewire\Configuracion\TiposProducto;
 use App\Livewire\Dashboard\PanelDashboard;
 use App\Livewire\Devoluciones\DevolucionFormulario;
 use App\Livewire\Devoluciones\DevolucionPantalla;
@@ -108,6 +111,9 @@ Route::middleware(['auth'])->group(function () {
         ->prefix('reportes')
         ->name('reportes.')
         ->group(function () {
+            Route::get('pdf/{reporte}', [ReportePdfController::class, '__invoke'])
+                ->middleware('permission:reportes.exportar')
+                ->name('pdf');
             Route::get('ventas', VentasCobros::class)
                 ->name('ventas');
             Route::get('productos', ProductosVendidos::class)
@@ -181,6 +187,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('destinos', Destinos::class)->name('destinos');
         Route::get('medios-pago', MediosPago::class)->name('medios-pago');
         Route::get('tipos-documento', TiposDocumento::class)->name('tipos-documento');
+        Route::get('tipos-producto', TiposProducto::class)->name('tipos-producto');
+        Route::get('categorias-producto', CategoriasProducto::class)->name('categorias-producto');
         Route::get('notas-predeterminadas', NotasPredeterminadas::class)->name('notas-predeterminadas');
         Route::get('motivos-anulacion', MotivosAnulacion::class)->name('motivos-anulacion');
         Route::get('seguridad-anulaciones', SeguridadAnulaciones::class)->name('seguridad-anulaciones');

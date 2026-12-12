@@ -20,6 +20,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $descripcion
  * @property TipoProducto $tipo
  * @property int|null $categoria_producto_id
+ * @property int|null $tipo_producto_configuracion_id
  * @property int|null $articulo_id
  * @property int|null $area_preparacion_id
  * @property numeric-string $precio_venta
@@ -39,6 +40,7 @@ class Producto extends Model
         'nombre',
         'descripcion',
         'tipo',
+        'tipo_producto_configuracion_id',
         'categoria_producto_id',
         'articulo_id',
         'area_preparacion_id',
@@ -76,6 +78,12 @@ class Producto extends Model
         return $this->belongsTo(CategoriaProducto::class, 'categoria_producto_id');
     }
 
+    /** @return BelongsTo<TipoProductoConfiguracion, $this> */
+    public function tipoConfiguracion(): BelongsTo
+    {
+        return $this->belongsTo(TipoProductoConfiguracion::class, 'tipo_producto_configuracion_id');
+    }
+
     /** @return BelongsTo<AreaPreparacion, $this> */
     public function areaPreparacion(): BelongsTo
     {
@@ -97,7 +105,7 @@ class Producto extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['codigo', 'nombre', 'descripcion', 'tipo', 'categoria_producto_id', 'articulo_id', 'area_preparacion_id', 'precio_venta', 'imagen_ruta', 'visible_pos', 'activo'])
+            ->logOnly(['codigo', 'nombre', 'descripcion', 'tipo', 'tipo_producto_configuracion_id', 'categoria_producto_id', 'articulo_id', 'area_preparacion_id', 'precio_venta', 'imagen_ruta', 'visible_pos', 'activo'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
     }

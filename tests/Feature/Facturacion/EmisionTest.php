@@ -523,6 +523,23 @@ test('summary permissions protect lists details downloads mutation and reviewed 
     expect(fn () => app(GestionResumenes::class)->generar($otro, [$a->id], (string) Str::uuid()))->toThrow(AuthorizationException::class);
 });
 
+test('summary form selects every eligible invoice at once from the header checkbox and drops the selection when the date changes', function () {
+    $a = emitirFiscal($this->cobro, $this->actor);
+    $b = otraBoletaResumenFiscal($this);
+    $component = Livewire::test(ResumenesDiarios::class)->set('formulario', true)
+        ->assertSee('wire:model.live="marcarTodas"', false)
+        ->assertSet('marcarTodas', false);
+
+    $component->set('marcarTodas', true)
+        ->assertSet('seleccion', [(string) $a->id, (string) $b->id])
+        ->call('revisarGeneracion')->assertHasNoErrors();
+
+    $component->set('marcarTodas', false)->assertSet('seleccion', []);
+    $component->set('marcarTodas', true)->assertSet('seleccion', [(string) $a->id, (string) $b->id]);
+    $component->set('fechaBoletas', now('America/Lima')->subDay()->toDateString())
+        ->assertSet('marcarTodas', false)->assertSet('seleccion', []);
+});
+
 test('summary reservations are enforced by a database uniqueness constraint and stale sends cannot be repeated', function () {
     $a = emitirFiscal($this->cobro, $this->actor);
     $service = app(GestionResumenes::class);
@@ -749,7 +766,9 @@ test('prepara RC con los datos de las boletas y CS con el ticket conservado', fu
     $rc = $datos->resumen($resumen, $config);
     expect($rc['ose'])->toBe(0)
         ->and($rc['cabecera']['tipo_comprobante'])->toBe('RC')
-        ->and($rc['items'][0])->toMatchArray(['tipodoc' => '03', 'serie' => 'B001', 'condicion' => 1, 'importe_total' => $boleta->total]);
+        ->and($rc['items'][0])->toMatchArray(['tipodoc' => '03', 'serie' => 'B001', 'condicion' => 1, 'importe_total' => $boleta->total])
+        ->toHaveKeys(['tipodoc_ad', 'numdoc_ad']);
+    expect(array_key_exists('tipdoc_ad', $rc['items'][0]))->toBeFalse();
     expect(fn () => $datos->consulta($resumen, $config))->toThrow(ValidationException::class);
     $resumen->update(['ticket' => '1234567890123']);
     expect($datos->consulta($resumen->fresh(), $config)['cabecera'])

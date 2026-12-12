@@ -9,7 +9,7 @@
             <section class="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
                 <div class="grid items-start gap-4 sm:grid-cols-[11rem_1fr]"><flux:input wire:model="codigo" label="Código" placeholder="Ej. P-001" :maxlength="$productoId ? 40 : 37" :readonly="$productoId !== null" required /><flux:input wire:model="nombre" label="Nombre del producto" placeholder="Ej. Chaufa de pollo" maxlength="150" required /></div>
                 <div class="grid items-start gap-4 sm:grid-cols-3">
-                    <flux:select wire:model.live="tipo" label="Tipo de producto" :disabled="$productoId !== null" required><option value="plato">Plato</option><option value="bebida">Bebida</option><option value="reventa">Reventa</option><option value="menu">Menú fijo</option><option value="adicional">Adicional</option><option value="combo">Combo</option></flux:select>
+                    <flux:select wire:model.live="tipoConfiguracionId" label="Tipo de producto" :disabled="$productoId !== null" required><option value="">Seleccionar tipo</option>@foreach($tiposProducto as $tipoProducto)<option value="{{ $tipoProducto->id }}">{{ $tipoProducto->nombre }}{{ $tipoProducto->activo ? '' : ' (deshabilitado)' }}</option>@endforeach</flux:select>
                     <flux:select wire:model="categoriaId" label="Categoría" required><option value="">Seleccionar categoría</option>@foreach($categorias as $categoria)<option value="{{ $categoria->id }}">{{ $categoria->nombre }}{{ $categoria->activo ? '' : ' (inactiva)' }}</option>@endforeach</flux:select>
                     <flux:input wire:model="precio" label="Precio final (S/)" type="number" min="0" step="0.01" required />
                 </div>

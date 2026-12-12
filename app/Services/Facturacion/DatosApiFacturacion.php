@@ -78,7 +78,7 @@ final class DatosApiFacturacion
                     $comprobante = $detalle->comprobante;
 
                     return [
-                        'tipdoc_ad' => $comprobante->receptor['tipo'],
+                        'tipodoc_ad' => $comprobante->receptor['tipo'],
                         'numdoc_ad' => $comprobante->receptor['numero'],
                         'item' => $detalle->linea,
                         'tipodoc' => IdentidadComprobante::dato($comprobante, 'tipo'),

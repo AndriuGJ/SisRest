@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -22,6 +23,17 @@ class CategoriaProducto extends Model
         'orden',
         'activo',
     ];
+
+    /** @return HasMany<Producto, $this> */
+    public function productos(): HasMany
+    {
+        return $this->hasMany(Producto::class, 'categoria_producto_id');
+    }
+
+    public function puedeEliminarse(): bool
+    {
+        return ! $this->productos()->exists();
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

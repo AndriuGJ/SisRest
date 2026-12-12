@@ -6,6 +6,7 @@ use App\Concerns\ConPresentaciones;
 use App\Models\AreaPreparacion;
 use App\Models\CategoriaProducto;
 use App\Models\Producto;
+use App\Models\TipoProductoConfiguracion;
 use App\Models\UnidadMedida;
 use App\Models\User;
 use App\Services\Inventario\GestionProductos;
@@ -42,6 +43,8 @@ class ProductoFormulario extends Component
 
     public string $tipo = 'plato';
 
+    public string $tipoConfiguracionId = '';
+
     public string $origen = 'preparado';
 
     public string $unidadId = '';
@@ -74,6 +77,8 @@ class ProductoFormulario extends Component
             $this->nombre = $producto->nombre;
             $this->descripcion = $producto->descripcion ?? '';
             $this->tipo = $producto->tipo->value;
+            $this->tipoConfiguracionId = (string) ($producto->tipo_producto_configuracion_id
+                ?? TipoProductoConfiguracion::query()->where('tipo_operativo', $producto->tipo->value)->value('id') ?? '');
             $this->origen = $producto->articulo?->tipo->value ?? 'preparado';
             $this->unidadId = (string) ($producto->articulo->unidad_medida_id ?? '');
             $this->categoriaId = (string) ($producto->categoria_producto_id ?? '');
@@ -89,6 +94,7 @@ class ProductoFormulario extends Component
             }
         } else {
             $this->unidadId = (string) (UnidadMedida::query()->where('codigo', 'porcion')->value('id') ?? '');
+            $this->tipoConfiguracionId = (string) (TipoProductoConfiguracion::query()->where('tipo_operativo', $this->tipo)->where('activo', true)->value('id') ?? '');
         }
         $this->autorizarFormulario();
     }
@@ -107,6 +113,15 @@ class ProductoFormulario extends Component
             $this->unidadId = (string) (UnidadMedida::query()->where('codigo', $this->origen === 'reventa' ? 'und' : 'porcion')->value('id') ?? '');
         }
         $this->resetValidation();
+    }
+
+    public function updatedTipoConfiguracionId(): void
+    {
+        $tipo = TipoProductoConfiguracion::query()->find($this->tipoConfiguracionId);
+        if ($tipo) {
+            $this->tipo = $tipo->tipo_operativo;
+            $this->updatedTipo();
+        }
     }
 
     public function addComponent(): void
@@ -130,6 +145,7 @@ class ProductoFormulario extends Component
         abort_unless($actor instanceof User, 403);
         $gestion->guardar($actor, $this->productoId, [
             'codigo' => $this->codigo, 'nombre' => $this->nombre, 'descripcion' => $this->descripcion, 'tipo' => $this->tipo,
+            'tipoConfiguracionId' => $this->tipoConfiguracionId,
             'origen' => $this->origen, 'unidadId' => $this->unidadId, 'categoriaId' => $this->categoriaId, 'destinoId' => $this->destinoId,
             'precio' => $this->precio, 'minimo' => $this->minimo, 'visible' => $this->visible, 'activo' => $this->activo, 'quitarFoto' => $this->quitarFoto,
         ], $this->componentes, $this->presentaciones, $this->foto);
@@ -142,6 +158,7 @@ class ProductoFormulario extends Component
         $this->autorizarFormulario();
 
         return view('livewire.inventario.producto-formulario', [
+            'tiposProducto' => TipoProductoConfiguracion::query()->where('activo', true)->orWhereKey($this->tipoConfiguracionId)->orderBy('id')->get(),
             'categorias' => CategoriaProducto::query()->orderBy('orden')->orderBy('nombre')->get(),
             'destinos' => AreaPreparacion::query()->orderBy('nombre')->get(),
             'unidades' => UnidadMedida::query()->where('activo', true)->where('magnitud', 'unidad')->orderBy('nombre')->get(),

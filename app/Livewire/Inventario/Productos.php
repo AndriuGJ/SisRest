@@ -6,6 +6,7 @@ use App\Concerns\ConAlertas;
 use App\Enums\TipoProducto;
 use App\Models\CategoriaProducto;
 use App\Models\Producto;
+use App\Models\TipoProductoConfiguracion;
 use App\Models\User;
 use App\Services\Inventario\GestionProductos;
 use Illuminate\Contracts\View\View;
@@ -113,7 +114,9 @@ class Productos extends Component
         if ($buscar !== '') {
             $consulta->where(fn (Builder $query) => $query->where('nombre', 'like', '%'.$buscar.'%')->orWhere('codigo', 'like', '%'.$buscar.'%'));
         }
-        if (TipoProducto::tryFrom($this->typeFilter)) {
+        if (ctype_digit($this->typeFilter)) {
+            $consulta->where('tipo_producto_configuracion_id', $this->typeFilter);
+        } elseif (TipoProducto::tryFrom($this->typeFilter)) {
             $consulta->where('tipo', $this->typeFilter);
         }
         if (ctype_digit($this->categoryFilter)) {
@@ -124,8 +127,9 @@ class Productos extends Component
         }
 
         return view('livewire.inventario.productos', [
-            'productos' => $consulta->paginate(15),
+            'productos' => $consulta->paginate(10),
             'categorias' => CategoriaProducto::query()->orderBy('orden')->orderBy('nombre')->get(),
+            'tiposProducto' => TipoProductoConfiguracion::query()->orderBy('id')->get()->keyBy('id'),
         ]);
     }
 }

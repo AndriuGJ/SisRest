@@ -9,6 +9,7 @@ use App\Models\CategoriaProducto;
 use App\Models\ComboComponente;
 use App\Models\PedidoDetalle;
 use App\Models\Producto;
+use App\Models\TipoProductoConfiguracion;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
@@ -24,7 +25,7 @@ class GestionProductos
     use TransaccionCatalogo;
 
     /**
-     * @param  array{codigo: string, nombre: string, descripcion: string, tipo: string, origen: string, unidadId: string, categoriaId: string, destinoId: string, precio: string, minimo: string, visible: bool, activo: bool, quitarFoto: bool}  $datos
+     * @param  array{codigo: string, nombre: string, descripcion: string, tipo: string, tipoConfiguracionId: string, origen: string, unidadId: string, categoriaId: string, destinoId: string, precio: string, minimo: string, visible: bool, activo: bool, quitarFoto: bool}  $datos
      * @param  array<string, array{productoId: string, cantidad: string}>  $componentes
      * @param  array<string, array{id: string, nombre: string, factor: string, activo: bool}>  $presentaciones
      */
@@ -37,11 +38,23 @@ class GestionProductos
                 $producto = $id ? Producto::query()->with('articulo')->findOrFail($id) : new Producto;
                 $datos['codigo'] = Str::upper(trim($datos['codigo']));
                 $datos['nombre'] = Str::squish($datos['nombre']);
+                $tipoConfiguracion = TipoProductoConfiguracion::query()->find($datos['tipoConfiguracionId']);
+                if (! $tipoConfiguracion || (! $id && ! $tipoConfiguracion->activo)) {
+                    throw ValidationException::withMessages(['tipoConfiguracionId' => 'Selecciona un tipo de producto disponible.']);
+                }
+                if ($id && $datos['tipo'] !== $producto->tipo->value) {
+                    throw ValidationException::withMessages(['seguridad' => 'El tipo de producto se conserva después de crear.']);
+                }
+                if ($id && (int) $producto->tipo_producto_configuracion_id !== $tipoConfiguracion->id) {
+                    throw ValidationException::withMessages(['seguridad' => 'El tipo de producto se conserva después de crear.']);
+                }
+                $datos['tipo'] = $tipoConfiguracion->tipo_operativo;
                 $combo = $datos['tipo'] === 'combo';
                 $validado = Validator::make($datos + ['foto' => $foto], [
                     'codigo' => ['required', 'string', 'max:'.($id ? '40' : '37'), 'regex:/^[A-Z0-9._-]+$/', Rule::unique('productos', 'codigo')->ignore($id)],
                     'nombre' => ['required', 'string', 'max:150'], 'descripcion' => ['nullable', 'string', 'max:2000'],
                     'tipo' => ['required', Rule::enum(TipoProducto::class)],
+                    'tipoConfiguracionId' => ['required', 'integer', Rule::exists('tipos_producto_configuracion', 'id')],
                     'origen' => $combo ? ['nullable'] : ['required', Rule::in(['preparado', 'reventa'])],
                     'unidadId' => $combo ? ['nullable'] : ['required', 'integer', Rule::exists('unidades_medida', 'id')->where('magnitud', 'unidad')->where('activo', true)],
                     'categoriaId' => ['required', 'integer', Rule::exists('categorias_producto', 'id')],
@@ -95,7 +108,8 @@ class GestionProductos
                     }
                 }
                 $producto->fill(['codigo' => $validado['codigo'], 'nombre' => $validado['nombre'], 'descripcion' => trim($validado['descripcion'] ?? '') ?: null,
-                    'tipo' => $validado['tipo'], 'categoria_producto_id' => $validado['categoriaId'], 'articulo_id' => $articulo?->id,
+                    'tipo' => $validado['tipo'], 'tipo_producto_configuracion_id' => $tipoConfiguracion->id,
+                    'categoria_producto_id' => $validado['categoriaId'], 'articulo_id' => $articulo?->id,
                     'area_preparacion_id' => $combo ? null : ($validado['destinoId'] ?: null), 'precio_venta' => $validado['precio'],
                     'visible_pos' => $validado['visible'], 'activo' => $validado['activo'],
                     'imagen_ruta' => $nuevaRuta ?? ($datos['quitarFoto'] ? null : $anterior)])->save();

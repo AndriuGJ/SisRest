@@ -7,12 +7,16 @@
         <flux:error name="seguridad" /><flux:error name="consumos" /><flux:error name="clave" />
         <section class="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
             <div class="grid items-start gap-4 md:grid-cols-[minmax(15rem,1fr)_12rem_12rem_auto]">
-                <flux:select wire:model.live="productoId" label="Producto a preparar" :disabled="$preparacionId !== null" required><option value="">Seleccionar producto con receta</option>@foreach($productos as $producto)<option value="{{ $producto->id }}">{{ $producto->nombre }}</option>@endforeach</flux:select>
+                <div class="space-y-3">
+                    <flux:input wire:model.live.debounce.300ms="busquedaProducto" label="Buscar producto" type="search" icon="magnifying-glass" placeholder="Escribe el nombre del producto" maxlength="100" :disabled="$preparacionId !== null" />
+                    <flux:select wire:model.live="productoId" label="Producto a preparar" :disabled="$preparacionId !== null" required><option value="">{{ $productos->isEmpty() ? 'No hay productos que coincidan' : 'Seleccionar producto con receta' }}</option>@foreach($productos as $producto)<option value="{{ $producto->id }}">{{ $producto->nombre }} · {{ $producto->codigo }}</option>@endforeach</flux:select>
+                    <flux:error name="productoId" />
+                </div>
                 <flux:input wire:model="cantidad" label="Cantidad producida" type="number" min="0.0001" step="0.0001" required />
-                <flux:input wire:model="fecha" label="Fecha de preparación" type="date" max="{{ now()->format('Y-m-d') }}" required />
+                <flux:input wire:model.live="fecha" label="Fecha de preparación" type="date" max="{{ now()->format('Y-m-d') }}" required />
                 <flux:button type="button" variant="ghost" icon="calculator" wire:click="calcular" wire:loading.attr="disabled" wire:target="calcular" class="mt-6">Calcular ingredientes</flux:button>
             </div>
-            <p class="text-xs text-zinc-500">Solo aparecen productos preparados con receta activa. Volver a calcular utiliza la receta vigente y restablece las cantidades estándar.</p>
+            <p class="text-xs text-zinc-500">Solo aparecen productos preparados con receta activa que aún no tienen una preparación para la fecha elegida. Volver a calcular utiliza la receta vigente y restablece las cantidades estándar.</p>
             <flux:textarea wire:model="observaciones" label="Observaciones de la preparación" badge="Opcional" rows="2" maxlength="2000" />
         </section>
         <section class="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">

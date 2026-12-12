@@ -114,15 +114,24 @@ select:focus[data-flux-control] {
 @media (max-width: 639px) { .pos-mesas { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; } }
 
 /* Toma de pedido: catálogo y una sola lista, con opciones secundarias bajo demanda. */
-.pedido-workspace { display:grid; min-height:calc(100svh - 11rem); }
+.pedido-workspace { display:grid;grid-template-columns:minmax(0,1fr);min-width:0;width:100%;max-width:100%;min-height:calc(100svh - 11rem); }
+.pedido-workspace > *, .pedido-catalogo, .pedido-resumen { min-width:0;max-width:100%; }
 /* Tarjetas de ancho estable: tantas columnas como permita el catálogo. */
-.pedido-productos { display:grid;grid-template-columns:repeat(auto-fill,minmax(0,min(100%,148px)));gap:8px;align-content:start; }
+.pedido-productos { display:grid;grid-template-columns:repeat(auto-fill,minmax(0,min(100%,148px)));width:100%;min-width:0;gap:8px;align-content:start; }
+.pedido-producto { min-width:0;width:100%; }
 .pedido-categoria { text-transform:uppercase;padding:10px 9px;text-align:left;border-radius:4px;font-size:.8125rem;white-space:nowrap; }
 .pedido-categoria:hover { background:var(--color-zinc-100); }
 .dark .pedido-categoria:hover { background:var(--color-zinc-800); }
 .pedido-categoria-activa { background:var(--color-zinc-900);color:white;font-weight:600; }
 .dark .pedido-categoria-activa { background:var(--color-zinc-100);color:var(--color-zinc-900); }
 .pedido-producto:not(:disabled):hover { border-color:var(--color-zinc-500); }
+.pedido-scroll-control { width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;aspect-ratio:1;border-radius:9999px!important;padding:0!important; }
+@media(max-width:665px){
+    .pedido-catalogo, .pedido-resumen { width:100%; }
+    .pedido-productos { grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
+    .pedido-pago-acciones { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .pedido-pago-acciones > * { min-width:0;width:100%;padding-inline:.5rem; }
+}
 @media(min-width:1024px){
 .pedido-workspace{grid-template-columns:8.5rem minmax(0,1fr) clamp(24rem,30vw,30rem);align-items:start;}
 .pedido-categorias{position:sticky;top:1rem;max-height:calc(100svh - 8rem);overflow-y:auto;border-bottom:0;}

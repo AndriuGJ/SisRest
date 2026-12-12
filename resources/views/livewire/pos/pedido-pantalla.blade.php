@@ -126,4 +126,16 @@
         @endcan
     @endforeach
     <x-pos.confirmar-anulacion :resumen="$resumenAnulacion" :confirmar="$tipoAnulacionRevisada === 'borrador' ? 'confirmDiscard' : 'confirmCancelOrder'" />
+    <div class="fixed bottom-20 right-4 z-40 flex flex-col gap-2 lg:hidden">
+        <button type="button" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })"
+            class="pedido-scroll-control flex items-center justify-center bg-slate-700/90 text-white shadow-lg transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
+            aria-label="Ir al inicio de la página" title="Subir">
+            <flux:icon.chevron-up class="size-5" />
+        </button>
+        <button type="button" x-on:click="window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })"
+            class="pedido-scroll-control flex items-center justify-center bg-slate-700/90 text-white shadow-lg transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
+            aria-label="Ir al final de la página" title="Bajar">
+            <flux:icon.chevron-down class="size-5" />
+        </button>
+    </div>
 </div>

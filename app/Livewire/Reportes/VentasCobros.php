@@ -15,6 +15,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 #[Layout('layouts.app')]
@@ -102,7 +103,7 @@ class VentasCobros extends Component
     public function exportarPdf(
         ReporteVentas $reporte,
         IdentidadVisual $identidad
-    ): ?StreamedResponse {
+    ): ?Response {
         $actor = Auth::user();
 
         abort_unless($actor instanceof User, 403);
@@ -353,6 +354,7 @@ class VentasCobros extends Component
             'resumen' => $resumen,
             'operaciones' => $operaciones,
             'errorFiltros' => $errorFiltros,
+            'urlPdf' => route('reportes.pdf', ['reporte' => 'ventas'] + array_filter($this->filtrosActuales(), static fn ($valor): bool => $valor !== null && $valor !== '')),
         ]);
     }
 }

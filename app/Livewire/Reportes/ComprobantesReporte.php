@@ -15,6 +15,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 #[Layout('layouts.app')]
@@ -212,7 +213,7 @@ class ComprobantesReporte extends Component
     public function exportarPdf(
         ReporteComprobantes $reporte,
         IdentidadVisual $identidad
-    ): ?StreamedResponse {
+    ): ?Response {
         $datos = $this->datosExportacion(
             $reporte,
             $identidad,
@@ -295,6 +296,7 @@ class ComprobantesReporte extends Component
                 'errorFiltros' => $errorFiltros,
                 'tipos' => $reporte->tipos(),
                 'estadosSunat' => $reporte->estadosSunat(),
+                'urlPdf' => route('reportes.pdf', ['reporte' => 'comprobantes'] + array_filter($this->filtrosActuales(), static fn ($valor): bool => $valor !== null && $valor !== '')),
             ]
         );
     }

@@ -5,6 +5,7 @@ namespace App\Livewire\Reportes;
 use App\Exports\ComprasReporteExport;
 use App\Models\User;
 use App\Services\Configuracion\IdentidadVisual;
+use App\Services\Reportes\ExportadorReportes;
 use App\Services\Reportes\ReporteCompras;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -14,8 +15,8 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use App\Services\Reportes\ExportadorReportes;
 
 #[Layout('layouts.app')]
 #[Title('Reporte de compras')]
@@ -206,7 +207,7 @@ class ComprasReporte extends Component
     public function exportarPdf(
         ReporteCompras $reporte,
         IdentidadVisual $identidad
-    ): ?StreamedResponse {
+    ): ?Response {
         $datos = $this->datosExportacion(
             $reporte,
             $identidad,
@@ -284,6 +285,7 @@ class ComprasReporte extends Component
             'resumen' => $resumen,
             'errorFiltros' => $errorFiltros,
             'proveedores' => $reporte->proveedores(),
+            'urlPdf' => route('reportes.pdf', ['reporte' => 'compras'] + array_filter($this->filtrosActuales(), static fn ($valor): bool => $valor !== null && $valor !== '')),
         ]);
     }
 }

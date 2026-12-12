@@ -111,7 +111,7 @@ class Insumos extends Component
         }
 
         return view('livewire.inventario.insumos', [
-            'insumos' => $consulta->paginate(15),
+            'insumos' => $consulta->paginate(10),
         ]);
     }
 }

@@ -13,6 +13,7 @@ final class FalloSunat extends RuntimeException
         'http_servidor' => ['respuesta_http', 'La API de facturación informó un error del servidor.'],
         'http_cliente' => ['respuesta_http', 'La API de facturación informó un error de acceso o solicitud.'],
         'respuesta_invalida' => ['respuesta_sunat', 'La API respondió sin la estructura esperada de CDR, ticket o estado.'],
+        'respuesta_rechazada' => ['respuesta_sunat', 'La API informó un rechazo del comprobante o resumen.'],
         'cdr_tamano' => ['cdr_local', 'El CDR supera el límite permitido.'],
         'cdr_archivo' => ['cdr_local', 'No se pudo escribir o leer el archivo temporal del CDR.'],
         'cdr_zip' => ['cdr_local', 'El CDR recibido no es un ZIP válido.'],

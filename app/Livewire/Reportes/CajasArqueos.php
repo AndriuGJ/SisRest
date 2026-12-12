@@ -16,6 +16,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 #[Layout('layouts.app')]
@@ -222,7 +223,7 @@ class CajasArqueos extends Component
         ReporteCajas $reporte,
         ReporteVentas $ventas,
         IdentidadVisual $identidad
-    ): ?StreamedResponse {
+    ): ?Response {
         $datos = $this->datosExportacion(
             $reporte,
             $ventas,
@@ -306,6 +307,7 @@ class CajasArqueos extends Component
             'resumen' => $resumen,
             'turnos' => $turnos,
             'errorFiltros' => $errorFiltros,
+            'urlPdf' => route('reportes.pdf', ['reporte' => 'cajas'] + array_filter($this->filtrosActuales(), static fn ($valor): bool => $valor !== null && $valor !== '')),
         ]);
     }
 }

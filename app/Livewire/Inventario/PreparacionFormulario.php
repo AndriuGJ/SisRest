@@ -11,6 +11,7 @@ use App\Support\Alertas;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -34,6 +35,8 @@ class PreparacionFormulario extends Component
     public string $calculoHash = '';
 
     public string $productoId = '';
+
+    public string $busquedaProducto = '';
 
     public string $cantidad = '1';
 
@@ -86,6 +89,20 @@ class PreparacionFormulario extends Component
         $this->reset('calculoHash', 'consumos', 'filas', 'motivoAjuste');
     }
 
+    public function updatedFecha(): void
+    {
+        $this->resetValidation('productoId');
+        if ($this->preparacionId || $this->productoId === '' || ! Validator::make(['fecha' => $this->fecha], ['fecha' => ['date_format:Y-m-d']])->passes()) {
+            return;
+        }
+
+        if (Preparacion::query()->where('producto_id', $this->productoId)->whereDate('fecha', $this->fecha)
+            ->where('estado', '<>', EstadoPreparacion::ANULADA->value)->exists()) {
+            $this->reset('productoId', 'calculoHash', 'consumos', 'filas', 'motivoAjuste');
+            $this->addError('productoId', 'Este producto ya tiene una preparación para la fecha elegida.');
+        }
+    }
+
     public function calcular(GestionPreparaciones $gestion): void
     {
         $this->autorizar();
@@ -119,12 +136,16 @@ class PreparacionFormulario extends Component
     public function render(): View
     {
         $this->autorizar();
+        $busqueda = trim(mb_substr($this->busquedaProducto, 0, 100));
+        $fechaValida = Validator::make(['fecha' => $this->fecha], ['fecha' => ['date_format:Y-m-d']])->passes();
 
         return view('livewire.inventario.preparacion-formulario', [
             'productos' => Producto::query()->where(function ($query) {
                 $query->where('activo', true)->whereHas('articulo', fn ($articulo) => $articulo->where('tipo', 'preparado')->where('activo', true))
                     ->whereHas('receta', fn ($receta) => $receta->where('activo', true));
-            })->when($this->preparacionId, fn ($query) => $query->orWhere('id', $this->productoId))->orderBy('nombre')->get(['id', 'nombre']),
+            })->when($busqueda !== '', fn ($query) => $query->where(fn ($producto) => $producto->where('nombre', 'like', '%'.$busqueda.'%')->orWhere('codigo', 'like', '%'.$busqueda.'%')))
+                ->when($fechaValida && ! $this->preparacionId, fn ($query) => $query->whereNotIn('id', Preparacion::query()->select('producto_id')->whereDate('fecha', $this->fecha)->where('estado', '<>', EstadoPreparacion::ANULADA->value)))
+                ->when($this->preparacionId, fn ($query) => $query->orWhere('id', $this->productoId))->orderBy('nombre')->get(['id', 'nombre', 'codigo']),
         ]);
     }
 }
